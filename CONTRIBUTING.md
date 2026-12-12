@@ -19,8 +19,8 @@ The app is plain HTML/JS with no build step and no runtime dependencies beyond t
 MediaPipe CDN assets.
 
 ```bash
-git clone https://github.com/mrhunsaker/Eye_gaze_tracking-.git
-cd Eye_gaze_tracking-
+git clone https://github.com/mrhunsaker/Eye_gaze_tracking.git
+cd Eye_gaze_tracking
 
 # Recommended: isolated environment via uv (zero dependencies; uv creates one automatically)
 uv run serve.py --open
