@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>From clone to first session in about five minutes</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html" class=active>Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html" class=active>Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
 <main>
 
 <div class="card">
@@ -49,6 +49,49 @@ and model from it; manual entry always takes precedence. On GitHub Pages there i
 interval, circle radius, margins, circle colors/trajectories
 (<code>STIM_CIRCLES=red:perimeter_cw,…</code>), output names, and ffmpeg quality. See
 <code>.env.template</code> for the full annotated list.</p>
+</div>
+<div class="card">
+<h2>Configuration reference — every option</h2>
+<p>All configuration lives in <code>.env</code> (copy <code>.env.template</code>).
+Precedence: real environment variables → <code>stim-generate/.env</code> (generator only)
+→ repo-root <code>.env</code> → built-in defaults. Everything below is optional.</p>
+<h3>LLM providers (keys stay on this laptop)</h3>
+<table>
+<tr><th>Variable</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>OPENROUTER_API_KEY</code></td><td>—</td><td>OpenRouter key (Kimi vision models; recommended default)</td></tr>
+<tr><td><code>OPENAI_API_KEY</code></td><td>—</td><td>OpenAI key (ChatGPT vision models)</td></tr>
+<tr><td><code>ANTHROPIC_API_KEY</code></td><td>—</td><td>Anthropic key (Claude vision models)</td></tr>
+<tr><td><code>GEMINI_API_KEY</code></td><td>—</td><td>Google key (Gemini vision models)</td></tr>
+<tr><td><code>OPENROUTER_MODEL</code></td><td><code>moonshotai/kimi-vl-a3b-thinking</code></td><td>Model override (must be vision-capable)</td></tr>
+<tr><td><code>OPENAI_MODEL</code></td><td><code>gpt-4o-mini</code></td><td>Model override</td></tr>
+<tr><td><code>ANTHROPIC_MODEL</code></td><td><code>claude-3-5-sonnet-latest</code></td><td>Model override</td></tr>
+<tr><td><code>GEMINI_MODEL</code></td><td><code>gemini-2.0-flash</code></td><td>Model override</td></tr>
+</table>
+<h3>Stimulus generation (<code>STIM_*</code>)</h3>
+<table>
+<tr><th>Variable</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>STIM_WIDTH</code></td><td><code>1920</code></td><td>Video width in px</td></tr>
+<tr><td><code>STIM_HEIGHT</code></td><td><code>1080</code></td><td>Video height in px</td></tr>
+<tr><td><code>STIM_FPS</code></td><td><code>60</code></td><td>Video frame rate</td></tr>
+<tr><td><code>STIM_DURATION_S</code></td><td><code>60</code></td><td>Video duration in seconds</td></tr>
+<tr><td><code>STIM_SAMPLE_INTERVAL_S</code></td><td><code>0.25</code></td><td>Ground-truth JSON bin size (fusion interpolates between bins)</td></tr>
+<tr><td><code>STIM_RADIUS_PX</code></td><td><code>22</code></td><td>Circle radius; also the on-object hit-test radius in fusion</td></tr>
+<tr><td><code>STIM_MARGIN_X</code></td><td><code>28</code></td><td>Horizontal margin circles can reach (px)</td></tr>
+<tr><td><code>STIM_MARGIN_Y</code></td><td><code>28</code></td><td>Vertical margin circles can reach (px)</td></tr>
+<tr><td><code>STIM_CIRCLES</code></td><td>5 defaults (see <a href="design.html">design page</a>)</td><td><code>color:mode</code> pairs, 1–8 entries; modes: <code>perimeter_cw</code>, <code>corners_and_edges</code>, <code>extremes_sweep</code>, <code>perimeter_ccw</code>, <code>lissajous_borders</code></td></tr>
+<tr><td><code>STIM_OUTPUT_PREFIX</code></td><td><code>visual_field_5circles</code></td><td>Output file name prefix</td></tr>
+<tr><td><code>STIM_CRF</code></td><td><code>18</code></td><td>ffmpeg libx264 quality (lower = better/larger)</td></tr>
+<tr><td><code>STIM_PRESET</code></td><td><code>medium</code></td><td>ffmpeg libx264 preset</td></tr>
+</table>
+<h3>Run commands</h3>
+<pre><code>uv run serve.py              # app at http://127.0.0.1:8000
+uv run serve.py --open       # + open the browser
+uv run serve.py 8500         # custom port
+uv run --with pygame python stim-generate/generate_stimulus.py</code></pre>
+<p class="hint">The generator needs <code>ffmpeg</code> on <code>PATH</code>. In-app options
+(engine, sensitivity, calibration, screen capture, VLM interval/confidence, fusion radius
+and look-latency window) are per-page controls documented on each guide; defaults are in the
+<a href="design.html">design &amp; logic page</a>.</p>
 </div>
 <div class="card">
 <h2>Run from GitHub Pages</h2>

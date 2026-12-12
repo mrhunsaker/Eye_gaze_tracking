@@ -36,18 +36,18 @@
       <label class="field" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="useScreenCapture"> Also capture the stimulus screen</label>
       <button id="captureBtn" class="secondary" disabled>Choose tab/window to capture</button>
     </div>
-    <p class="status" id="setupStatus"></p>
+    <p class="status" aria-live="polite" id="setupStatus"></p>
   </section>
 
   <section class="card">
     <h2>2 · Recording</h2>
     <p class="hint">One click starts the webcam recording and the video together on a shared clock. The student's head can move freely — head position is measured and compensated during offline analysis, and calibration is optional (skipping it makes gaze coarse/relative, but attention, away-looks, and left/center/right behavior still work).</p>
     <div class="stage" id="stage">
-      <video id="stimVideo" playsinline></video>
+      <video id="stimVideo" playsinline aria-label="Stimulus video played to the student"></video>
       <div class="dot" id="calDot"></div>
-      <div class="cam-pip" id="camPip"><video id="camPreview" class="mirrored" muted autoplay playsinline></video></div>
+      <div class="cam-pip" id="camPip"><video id="camPreview" class="mirrored" muted autoplay playsinline aria-label="Live webcam preview of the student"></video></div>
     </div>
-    <p class="status" id="sessionStatus"></p>
+    <p class="status" aria-live="polite" id="sessionStatus"></p>
     <div class="row" style="margin-top:10px">
       <button id="startSessionBtn" disabled>Calibrate (optional)</button>
       <button id="recordPlayBtn" class="secondary" disabled>Record &amp; play video</button>
@@ -59,7 +59,7 @@
   <section class="card">
     <h2>3 · Save session</h2>
     <p class="hint">Download both files — they are the input for <a href="analyze.html">gaze analysis</a>. Keep them together.</p>
-    <p class="status" id="saveStatus"></p>
+    <p class="status" aria-live="polite" id="saveStatus"></p>
     <div id="downloads"></div>
   </section>
 </main>

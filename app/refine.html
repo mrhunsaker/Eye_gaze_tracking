@@ -33,7 +33,7 @@
         <input type="file" id="gazeFile" accept=".csv,text/csv">
       </label>
     </div>
-    <p class="status" id="inputStatus"></p>
+    <p class="status" aria-live="polite" id="inputStatus"></p>
   </section>
 
   <section class="card">
@@ -67,8 +67,8 @@
       </label>
       <button id="runBtn">Run LLM refinement &amp; build consensus</button>
     </div>
-    <div class="progress" style="margin-top:12px"><div id="progress"></div></div>
-    <p class="status" id="runStatus"></p>
+    <div class="progress" aria-hidden="true" style="margin-top:12px"><div id="progress"></div></div>
+    <p class="status" aria-live="polite" id="runStatus"></p>
   </section>
 
   <section class="card">
@@ -93,8 +93,8 @@
       <button id="plotBtn" class="secondary" disabled>Plot coverage</button>
       <button id="exportPngBtn" class="secondary" disabled>Export PNG</button>
     </div>
-    <canvas id="coverage" width="960" height="540" style="max-width:100%;margin-top:12px;border-radius:8px"></canvas>
-    <p class="status" id="gapStatus"></p>
+    <canvas id="coverage" width="960" height="540" style="max-width:100%;margin-top:12px;border-radius:8px" role="img" aria-label="All consensus gaze points plotted on the first frame of the stimulus video, colored from blue at session start to red at the end, with an optional 12 by 8 grid whose empty cells are candidate blind spots. The status line below lists the empty cells as text."></canvas>
+    <p class="status" aria-live="polite" id="gapStatus"></p>
   </section>
 
   <section class="card">

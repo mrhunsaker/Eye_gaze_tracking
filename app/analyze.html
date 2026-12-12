@@ -28,7 +28,7 @@
       </label>
       <button id="addBtn" class="secondary">Add</button>
     </div>
-    <p class="status" id="loadStatus"></p>
+    <p class="status" aria-live="polite" id="loadStatus"></p>
     <table class="results" id="sessionTable" style="margin-top:10px">
       <thead>
         <tr><th>Session</th><th>Recording</th><th>Calibration</th><th></th></tr>
@@ -77,15 +77,15 @@
         <input type="checkbox" id="vlmRemember"> Remember key
       </label>
     </div>
-    <div class="progress" style="margin-top:12px"><div id="progress"></div></div>
-    <p class="status" id="runStatus"></p>
+    <div class="progress" aria-hidden="true" style="margin-top:12px"><div id="progress"></div></div>
+    <p class="status" aria-live="polite" id="runStatus"></p>
   </section>
 
   <section class="card">
     <h2>3 · Gaze over time</h2>
     <p class="hint">Select a session above to view its gaze timeline. Green dots are fixations (size = duration).</p>
-    <canvas id="timeline" class="plot" style="height:280px"></canvas>
-    <p class="status" id="timelineStatus"></p>
+    <canvas id="timeline" class="plot" style="height:280px" role="img" aria-label="Gaze position over time for each session. The horizontal axis is time in the stimulus; each session is one colored row showing where on screen the student looked at each moment."></canvas>
+    <p class="status" aria-live="polite" id="timelineStatus"></p>
     <div class="row" style="margin-top:8px">
       <button id="exportGazeBtn" class="secondary" disabled>Export gaze CSV</button>
       <button id="exportFixBtn" class="secondary" disabled>Export fixations CSV</button>
@@ -95,7 +95,7 @@
   <section class="card">
     <h2>4 · Cumulative heat map &amp; visual field gaps</h2>
     <p class="hint">Aggregated across all analyzed sessions. Dark regions are screen areas the student(s) rarely or never looked at.</p>
-    <canvas id="heatmap" width="960" height="540" class="plot" style="max-width:960px"></canvas>
+    <canvas id="heatmap" width="960" height="540" class="plot" style="max-width:960px" role="img" aria-label="Cumulative heat map of gaze positions aggregated across sessions. Brighter areas received more looking; outlined cells received under 2 percent of gaze and are candidate visual-field gaps."></canvas>
     <div class="summary" id="gapReport" style="margin-top:10px">No sessions analyzed yet.</div>
     <div class="row" style="margin-top:8px">
       <button id="exportHeatBtn" class="secondary" disabled>Export heat map PNG</button>
