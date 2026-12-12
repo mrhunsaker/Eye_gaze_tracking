@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows app — Eye Gaze Study</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site"><h1>Eye Gaze Study</h1><p>Windows executable — a clickable icon that opens the app in your browser</p></header>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html" class=active>Windows app</a><a class="app" href="app/index.html">Launch app &#8599;</a></nav>
+<main>
+
+<div class="card">
+<h2>What this is</h2>
+<p>The Windows build is a single program, <code>EyeGazeStudy.exe</code>, that a colleague can
+double-click on an ordinary laptop — no Python, no uv, no command line. It starts a private
+web server on the laptop and opens the Eye Gaze Study app in the default browser, exactly as
+<code>uv run serve.py --open</code> does. The app still runs in the browser; the icon simply
+makes it reachable for people who should never have to touch a terminal. This matters for
+blind and low-vision colleagues running sessions: one desktop icon, one Enter press, and the
+study is on screen with a screen reader already talking.</p>
+<p class="hint">The executable bundles the app and this documentation. Data never leaves the
+laptop: the server only accepts connections from the same machine.</p>
+</div>
+
+<div class="card">
+<h2>Building it (one time, on Windows)</h2>
+<ol>
+<li>Install <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> if you do
+not have it: <code>powershell -c "irm https://astral.sh/uv/install.ps1 | iex"</code></li>
+<li>Get the source (download the ZIP from GitHub, or <code>git clone</code> the repository).</li>
+<li>Double-click <code>packaging\build_windows.bat</code> (or run it from a terminal). It
+creates an isolated build environment with uv, then builds the exe.</li>
+<li>When it finishes, the program is at <code>dist\EyeGazeStudy.exe</code>. Copy it anywhere
+convenient — the desktop, a USB stick, a shared folder for colleagues.</li>
+</ol>
+<p class="hint">The build must run on Windows; the packaging cannot cross-compile from macOS
+or Linux. Build size is roughly 10–15 MB since the app itself is plain HTML/JS and the server
+is pure Python.</p>
+</div>
+
+<div class="card">
+<h2>Using it</h2>
+<table>
+<tr><th>Step</th><th>What happens</th></tr>
+<tr><td>Double-click <code>EyeGazeStudy.exe</code></td><td>A small console window opens and your default browser opens to the study's home page. If port 8000 is busy, the next free port (8001–8010) is used automatically.</td></tr>
+<tr><td>Run a session</td><td>Exactly as in the <a href="recording.html">recording guide</a>: the stimulus plays fullscreen while the webcam records; everything else happens afterward.</td></tr>
+<tr><td>Close the console window</td><td>The server stops. Nothing is installed, nothing runs in the background.</td></tr>
+</table>
+<p>Recordings and exports download through the browser to your Downloads folder, same as when
+running from source.</p>
+</div>
+
+<div class="card">
+<h2>Enabling the AI features</h2>
+<p>The vision-LLM refinement, fusion scoring, and optional maidr AI descriptions need an API
+key. With the executable:</p>
+<ol>
+<li>Copy <code>.env.template</code> (it is bundled, or take it from the repository) into the
+same folder as <code>EyeGazeStudy.exe</code>.</li>
+<li>Rename the copy to exactly <code>.env</code> and fill in your key
+(<code>OPENROUTER_API_KEY=...</code> and friends).</li>
+<li>Restart the exe. The console confirms which keys loaded.</li>
+</ol>
+<p class="warn">Keep the <code>.env</code> file next to the exe private — it holds your API
+key. Never share the folder containing it; share the exe alone and let each colleague add
+their own key. The exe never sends your key anywhere except the AI provider you configured,
+directly from the browser.</p>
+</div>
+
+<div class="card">
+<h2>Notes for blind and low-vision colleagues</h2>
+<ul>
+<li>The app's plots are explorable non-visually with <a href="analysis.html">maidr</a>:
+arrow keys to navigate the heat map, <b>B</b>raille, <b>T</b>ext, <b>S</b>onification, and a
+plain-language blind-spot report generated locally.</li>
+<li>The console window is kept visible on purpose: a screen reader can read the URL and the
+loaded API keys, and closing it is the off switch.</li>
+<li>If your browser does not open automatically, start it and go to
+<code>http://127.0.0.1:8000</code> (or the port printed in the console window).</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Security &amp; troubleshooting</h2>
+<ul>
+<li><b>Windows SmartScreen</b>: the exe is unsigned, so the first launch may show "Windows
+protected your PC". Choose "More info" → "Run anyway". This is expected for self-built,
+unsigned programs.</li>
+<li><b>Antivirus false positives</b>: single-file PyInstaller executables are occasionally
+flagged. If that happens, whitelist the exe on your machine, or ask the repository
+maintainer about a folder-style build (less flagged, starts faster).</li>
+<li><b>No firewall prompt</b> should appear: the server listens only on 127.0.0.1 (your own
+machine) and never opens a network port to other devices.</li>
+<li><b>"Port busy"</b>: handled automatically; check the console window for the actual port
+and use that in the browser.</li>
+<li><b>Camera permission</b>: the first recording asks for webcam access like any website;
+allow it for <code>127.0.0.1</code>.</li>
+</ul>
+</div>
+
+</main>
+<footer class="site">Eye Gaze Study · Apache-2.0 · <a href="https://github.com/mrhunsaker/Eye_gaze_tracking-">source on GitHub</a> · app runs entirely in your browser</footer>
+</body>
+</html>

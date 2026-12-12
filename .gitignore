@@ -14,6 +14,10 @@ cumulative-heatmap.png
 stim-generate/*.mp4
 stim-generate/*_frames.csv
 
+# Windows build artifacts
+build/
+dist/
+
 # Python / uv artifacts
 __pycache__/
 .venv/

@@ -64,6 +64,9 @@ beyond a static file host.
   model). A built-in, locally generated plain-language report describes what the data show —
   coverage, gaze distribution, and every region with zero gaze, named by screen position —
   so visual-field gaps are available as text without any sighted intermediation.
+- **No-terminal option for colleagues** — build a double-clickable `EyeGazeStudy.exe` for
+  Windows (`packaging/build_windows.bat`) so blind and low-vision researchers can run
+  sessions and read the results without ever opening a command line.
 
 ## Quick start
 
@@ -92,6 +95,23 @@ reads optional `STIM_*` variables (canvas size, fps, duration, sample interval, 
 margins, circle colors/trajectories, output names, ffmpeg quality) from the same `.env` —
 see `.env.template` for the full list with defaults. Real environment variables win over
 `.env` values, and a `stim-generate/.env` next to the script overrides the repo root one.
+
+### Windows executable (one-click icon)
+
+For colleagues who should never open a terminal (including blind users running sessions),
+build a single-file Windows program that serves the app and opens the browser on
+double-click:
+
+```bat
+packaging\build_windows.bat        :: needs uv; output: dist\EyeGazeStudy.exe
+```
+
+Double-clicking `EyeGazeStudy.exe` starts a loopback-only server (ports 8000–8010 with
+automatic fallback), opens the default browser at the study's home page, and serves the
+bundled app and documentation. To enable AI features, copy `.env.template` next to the exe,
+rename it `.env`, and add your key — the console confirms what loaded. Close the console
+window to stop. See [docs/windows-app.html](docs/windows-app.html) for build details,
+SmartScreen notes, and troubleshooting. The build must run on Windows (no cross-compiling).
 
 ### Run from GitHub Pages
 
@@ -254,6 +274,7 @@ app/
   js/refine.js      Refinement prompt, consensus engine (correction field + gap fill), coverage plot
 stim-generate/      Stimulus generator: 5-circle video + 0.25 s ground-truth JSON
 serve.py            Zero-dependency static server; run with `uv run serve.py`
+packaging/          Windows executable build (PyInstaller spec, icon, build_windows.bat)
 docs/               Documentation site (published to GitHub Pages)
 .github/workflows/  Pages deploy workflow
 ```
