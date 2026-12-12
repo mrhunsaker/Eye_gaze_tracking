@@ -3,7 +3,7 @@ const Llm = {
 
   loadEnvConfig() {
     if (!this._envConfigPromise) {
-      this._envConfigPromise = fetch("env.json", { cache: "no-store" })
+      this._envConfigPromise = fetch("/env.json", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : {}))
         .catch(() => ({}));
     }

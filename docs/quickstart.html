@@ -44,6 +44,11 @@ only whitelisted, non-empty values at the same-origin <code>/env.json</code> end
 file itself is never served, and <code>.env</code> is gitignored. The app prefills the key
 and model from it; manual entry always takes precedence. On GitHub Pages there is no
 <code>.env</code> — paste keys into the page.</p>
+<p>The same <code>.env</code> also configures the <b>stimulus generator</b>: optional
+<code>STIM_*</code> variables control duration, fps, resolution, the 0.25 s sample
+interval, circle radius, margins, circle colors/trajectories
+(<code>STIM_CIRCLES=red:perimeter_cw,…</code>), output names, and ffmpeg quality. See
+<code>.env.template</code> for the full annotated list.</p>
 </div>
 <div class="card">
 <h2>Run from GitHub Pages</h2>
@@ -59,9 +64,12 @@ front of the student.</p>
 a ground-truth JSON log of every circle's position at <b>0.25 s</b> bins — so fusion needs
 no API key and the screen never has to be recorded.</p>
 <pre><code>uv run --with pygame python stim-generate/generate_stimulus.py   # needs ffmpeg on PATH</code></pre>
-<p>Keep the two outputs together: <code>visual_field_5circles_60s.mp4</code> for playback
-and <code>visual_field_5circles_60s_0p25s.json</code> for fusion. See the
-<a href="fusion.html">fusion guide</a>.</p>
+<p>Keep the two outputs together (both are written next to <code>generate_stimulus.py</code>):
+<code>visual_field_5circles_60s.mp4</code> for playback and
+<code>visual_field_5circles_60s_0p25s.json</code> for fusion. Every setting — duration,
+fps, resolution, sample interval, circles, margins — can be overridden via optional
+<code>STIM_*</code> variables in <code>.env</code>; see <code>.env.template</code>. See also
+the <a href="fusion.html">fusion guide</a>.</p>
 </div>
 <div class="card">
 <h2>Your first session</h2>

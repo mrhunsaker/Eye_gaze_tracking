@@ -77,6 +77,12 @@ stays local; `serve.py` exposes only whitelisted, non-empty values at a same-ori
 `/env.json` endpoint and never serves the file itself. Manual entry in the app always takes
 precedence. On GitHub Pages there is no `.env` — paste keys into the page.
 
+**Stimulus generation options also live in `.env`** — `stim-generate/generate_stimulus.py`
+reads optional `STIM_*` variables (canvas size, fps, duration, sample interval, radius,
+margins, circle colors/trajectories, output names, ffmpeg quality) from the same `.env` —
+see `.env.template` for the full list with defaults. Real environment variables win over
+`.env` values, and a `stim-generate/.env` next to the script overrides the repo root one.
+
 ### Run from GitHub Pages
 
 Once Pages is enabled (Settings → Pages, or automatic via the included workflow), the app
@@ -124,6 +130,13 @@ uv run --with pygame python stim-generate/generate_stimulus.py   # needs ffmpeg 
 Because object positions are known exactly from the JSON, you never need to record the
 screen during a session: fusion binds gaze to the generator's coordinates, and the screen
 capture option can stay off.
+
+Every generator setting is optional and configurable from `.env` — duration, fps,
+resolution, 0.25 s sample interval, circle radius, margins, the circle list
+(`color:mode` pairs, e.g. `STIM_CIRCLES=red:perimeter_cw,blue:lissajous_borders`), output
+file names, and ffmpeg quality. See `.env.template` (section *Stimulus generation*) for the
+full annotated list; outputs are always written next to `generate_stimulus.py` with names
+derived from your duration and sample-interval settings.
 
 ## Documentation
 

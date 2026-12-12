@@ -181,6 +181,7 @@ $("gazeFile").addEventListener("change", async () => {
   const header = lines[0].split(",");
   const iRec = header.indexOf("tRecMs"), iVid = header.indexOf("tVideoMs"), iX = header.indexOf("x"), iY = header.indexOf("y"), iF = header.indexOf("face");
   if (iX < 0 || iY < 0) return status($("inputStatus"), "CSV must come from the analysis page export (needs x, y).", "err");
+  if (iRec < 0) offsetMs = 0;
   gazeRaw = lines.slice(1).map((l) => {
     const p = l.split(",");
     return {
@@ -271,10 +272,9 @@ async function runRefine() {
 
     const gazeScreen = display
       ? gazeRaw.map((g) => {
-          if (!g.face) return g;
           const sx = (g.x * display.dispW + display.dispX) / display.stageW;
           const sy = (g.y * display.dispH + display.dispY) / display.stageH;
-          return { t: g.t, x: sx, y: sy, face: sx >= 0 && sx <= 1 && sy >= 0 && sy <= 1 };
+          return { t: g.t, x: sx, y: sy, face: g.face && sx >= 0 && sx <= 1 && sy >= 0 && sy <= 1 };
         })
       : gazeRaw;
 
