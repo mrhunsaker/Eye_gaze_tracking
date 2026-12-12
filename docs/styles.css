@@ -16,9 +16,11 @@ code,pre{background:#eef1f7;border-radius:6px;font-size:.88em}
 code{padding:1px 5px}
 pre{padding:12px 14px;overflow:auto;border:1px solid var(--border)}
 pre code{padding:0;background:none}
-table{width:100%;border-collapse:collapse;font-size:.9rem;margin:8px 0}
-th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:.9rem;margin:8px 0;display:block;overflow-x:auto}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top}
 th{color:var(--muted)}
+td code,th code{word-break:break-word;overflow-wrap:anywhere}
+td p{margin:.3rem 0}
 .hint{color:var(--muted);font-size:.9rem}
 footer.site{color:var(--muted);font-size:.82rem;padding:0 24px 36px;max-width:960px;margin:0 auto}
 a{color:var(--accent)}
