@@ -49,6 +49,17 @@ completely independent estimate. The two tracks are then compared and merged int
 </ul>
 </div>
 <div class="card">
+<h2>Accessible blind-spot descriptions (maidr)</h2>
+<p>The blind-spot coverage plot is bound to <a href="https://maidr.ai">maidr</a>, so blind
+and low-vision colleagues can explore exactly where gaze did and did not land. The plot is
+presented to maidr as the same 12×8 grid of per-region point counts the visual plot uses.</p>
+<ul>
+<li><b>Keyboard</b> — Tab to the plot, arrow keys to move region by region; each region is announced with its screen-position band and its gaze-point count. Toggle <b>B</b> braille, <b>T</b> text, <b>S</b> sonification, <b>R</b> review mode.</li>
+<li><b>Plain-language blind-spot report</b> — after plotting, a generated description appears under the plot: how many of the 96 regions received no gaze, each empty region named by position (e.g. "upper-right corner, x 92–100% from left, y 0–33% from top"), whether the empty regions cluster along one side (e.g. "cluster mainly along the left edge"), the most-looked region, and the interpretation caveat.</li>
+<li><b>AI descriptions (optional)</b> — maidr's chat (press <b>?</b>) adds on-demand detailed descriptions using the reader's own API key (or a local Ollama model). The built-in report is generated locally and needs no key.</li>
+</ul>
+</div>
+<div class="card">
 <h2>Practical notes</h2>
 <ul>
 <li>Cost scales with frames; 500 ms over a 60 s recording is 120 frames — typically a few cents on OpenRouter.</li>

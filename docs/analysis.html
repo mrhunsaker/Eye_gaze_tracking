@@ -46,6 +46,18 @@ engines but keep the table informative.</p>
 <li><b>Exports</b> — gaze CSV (both recording-time and stimulus-time columns) and fixation CSV, ready for the fusion page or external analysis.</li>
 </ul>
 </div>
+<div class="card">
+<h2>Accessible data exploration (maidr)</h2>
+<p>The cumulative heat map is bound to <a href="https://maidr.ai">maidr</a> (Multimodal
+Access and Interactive Data Representation), so blind and low-vision colleagues can explore
+the same data as the sighted plot. The heat map is presented to maidr as a 12×8 grid of
+gaze-sample counts with labeled screen regions.</p>
+<ul>
+<li><b>Keyboard</b> — Tab to the heat map, arrow keys to move cell by cell; each region is announced with its position band and count. Toggle <b>B</b> braille (for refreshable braille displays), <b>T</b> text, <b>S</b> sonification (pitch follows gaze density), <b>R</b> review mode.</li>
+<li><b>Plain-language summary</b> — after analysis, a generated description under the heat map states coverage (% of regions ever fixated), the left/center/right and top/center/bottom distributions, any screen third under 2% of gaze, and which regions received no gaze at all — with their positions named (e.g. "upper-left corner, x 0–8% from left, y 0–12% from top").</li>
+<li><b>AI descriptions (optional)</b> — maidr's chat (press <b>?</b>) can generate detailed chart descriptions; it uses the reader's own OpenAI/Claude/Gemini key entered in maidr's settings, or a local Ollama model on the reader's machine (no key, nothing leaves the laptop). This app never sends data anywhere for the built-in summary — it is generated locally and deterministically.</li>
+</ul>
+</div>
 
 </main>
 <footer class="site">Eye Gaze Study · Apache-2.0 · <a href="https://github.com/mrhunsaker/Eye_gaze_tracking-">source on GitHub</a> · app runs entirely in your browser</footer>

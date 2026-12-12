@@ -58,6 +58,12 @@ beyond a static file host.
   text description (`accTitle`/`accDescr` + `aria-label`), all plots and canvases in the app
   carry `role="img"` descriptions, status lines are live regions, and every control has a
   visible text label.
+- **Accessible data exploration for blind colleagues** — the heat map and blind-spot plot
+  are bound to [maidr](https://maidr.ai): keyboard navigation, refreshable-braille output,
+  sonification, and optional AI chart descriptions (the reader's own key, or a local Ollama
+  model). A built-in, locally generated plain-language report describes what the data show —
+  coverage, gaze distribution, and every region with zero gaze, named by screen position —
+  so visual-field gaps are available as text without any sighted intermediation.
 
 ## Quick start
 
