@@ -6,8 +6,13 @@
 *.session.json
 fusion-report.json
 stimuli-gaze.csv
+gaze-object-binding.csv
 stimulus-timeline-cache.json
 cumulative-heatmap.png
+
+# Generated stimulus media (large); the ground-truth JSON can be committed
+stim-generate/*.mp4
+stim-generate/*_frames.csv
 
 # Python / uv artifacts
 __pycache__/

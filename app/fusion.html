@@ -3,32 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Eye Gaze Study — Stimulus Fusion (LLM)</title>
+<title>Eye Gaze Study — Stimulus Fusion</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="site">
   <h1>Eye Gaze Study — Stimulus Fusion</h1>
-  <p>A vision LLM describes what was on screen at each moment; those stimulus regions are then intersected with the gaze timeline to score tracking, gaps, and re-selection of objects after a break.</p>
+  <p>Stimulus regions are intersected with the gaze timeline to score tracking and re-selection. With a <code>stim-generate</code> JSON you get exact object positions from the generator itself — no LLM, no screen recording. For arbitrary videos, a vision LLM labels objects at sampled frames instead.</p>
 </header>
 <nav class="tabs">
   <a href="index.html">1 · Record</a>
   <a href="analyze.html">2 · Analyze gaze</a>
-  <a href="fusion.html" class="active">3 · Stimulus fusion (LLM)</a>
+  <a href="refine.html">3 · Refine (LLM)</a>
+  <a href="fusion.html" class="active">4 · Stimulus fusion</a>
 </nav>
 
 <main>
   <section class="card">
     <h2>1 · Inputs</h2>
-    <p class="hint">Load the stimulus video and the <code>.gaze.csv</code> exported from the analysis page (step 2). Optionally reuse a saved stimulus timeline to avoid re-calling the LLM.</p>
+    <p class="hint">Load a gaze CSV — ideally the <code>consensus.gaze.csv</code> from the refine page (step 3), otherwise the raw export from analysis (step 2). For ground-truth scoring also load the <code>stim-generate</code> JSON produced with the stimulus video. The stimulus video itself is only needed for the vision-LLM path, and a cached timeline can replace re-calling the LLM.</p>
     <div class="row">
-      <label class="field">Stimulus video
-        <input type="file" id="stimFile" accept="video/*">
-      </label>
       <label class="field">Gaze CSV
         <input type="file" id="gazeFile" accept=".csv,text/csv">
       </label>
-      <label class="field">Cached stimulus timeline (optional)
+      <label class="field">Stimulus video (vision-LLM path only)
+        <input type="file" id="stimFile" accept="video/*">
+      </label>
+      <label class="field">Cached stimulus timeline (optional, LLM path)
         <input type="file" id="timelineFile" accept=".json">
       </label>
     </div>
@@ -36,7 +37,22 @@
   </section>
 
   <section class="card">
-    <h2>2 · Vision model</h2>
+    <h2>2 · Ground truth — stim-generate JSON <span class="hint">(recommended)</span></h2>
+    <p class="hint">If the stimulus was produced by <a href="https://github.com/mrhunsaker/Eye_gaze_tracking-#stimulus-generation"><code>stim-generate/</code></a>, its JSON export already contains every object's exact screen position at 0.25 s bins. Scoring is deterministic — no API key, no screen capture — and works for moving objects because positions are interpolated to each gaze sample's time.</p>
+    <div class="row">
+      <label class="field">Stimulus ground-truth JSON
+        <input type="file" id="stimJsonFile" accept=".json,application/json">
+      </label>
+      <label class="field">Object radius (px) <span class="hint">(auto-read from the JSON when present)</span>
+        <input type="number" id="truthRadius" value="22" min="2" max="200">
+      </label>
+      <button id="scoreTruthBtn">Score with ground truth</button>
+    </div>
+    <p class="status" id="truthStatus"></p>
+  </section>
+
+  <section class="card">
+    <h2>3 · Vision model <span class="hint">(fallback for arbitrary videos)</span></h2>
     <p class="hint">Your API key stays in this browser (optionally saved in localStorage on this laptop). Only downscaled stimulus frames are sent to the provider — never the webcam recording.</p>
     <div class="row">
       <label class="field">Provider
@@ -72,7 +88,7 @@
   </section>
 
   <section class="card">
-    <h2>3 · Gaze × stimulus report</h2>
+    <h2>4 · Gaze × stimulus report</h2>
     <div class="summary" id="summary">Run an analysis to see the report.</div>
     <h2 style="margin-top:16px">Stimuli</h2>
     <table class="results" id="stimTable">
@@ -87,13 +103,14 @@
     <div class="row" style="margin-top:12px">
       <button id="exportJsonBtn" class="secondary" disabled>Export fusion JSON</button>
       <button id="exportCsvBtn" class="secondary" disabled>Export stimuli CSV</button>
+      <button id="bindingCsvBtn" class="secondary" disabled>Export gaze → object binding CSV</button>
       <button id="cacheBtn" class="secondary" disabled>Save stimulus timeline cache</button>
     </div>
   </section>
 </main>
 
 <footer class="site">
-  Fusion quality depends on the vision model's labels; use consistent on-screen objects for best re-selection scoring.
+  Ground-truth scoring (stim-generate JSON) is deterministic and recommended whenever the stimulus comes from the generator; fusion quality on arbitrary videos depends on the vision model's labels.
 </footer>
 
 <script src="js/llm.js"></script>
@@ -114,6 +131,8 @@ let gazeSamples = [];
 let cachedFrameAnalyses = null;
 let lastScores = null;
 let lastTimeline = null;
+let stimJson = null;
+let groundTruthMode = false;
 
 const providerSel = $("provider"), modelInput = $("model"), keyInput = $("apiKey");
 function syncModelDefault() {
@@ -133,6 +152,42 @@ $("stimFile").addEventListener("change", () => {
   if (!f) return;
   stimVideoUrl = URL.createObjectURL(f);
   status($("inputStatus"), `Stimulus video loaded: ${f.name}`, "ok");
+});
+
+$("stimJsonFile").addEventListener("change", async () => {
+  const f = $("stimJsonFile").files[0];
+  if (!f) return;
+  try {
+    const parsed = JSON.parse(await f.text());
+    if (!parsed || !Array.isArray(parsed.samples) || !parsed.samples.length || !parsed.samples[0].circles) {
+      throw new Error("no samples[].circles — is this a stim-generate export?");
+    }
+    stimJson = parsed;
+    const autoR = L.stimRadiusPx(stimJson, null);
+    if (autoR != null) $("truthRadius").value = autoR;
+    const names = Object.keys(stimJson.samples[0].circles).join(", ");
+    status($("truthStatus"),
+      `Ground-truth JSON loaded: ${stimJson.width}×${stimJson.height}, ${stimJson.samples.length} bins at ${stimJson.sample_interval_s}s (${names}).`,
+      "ok");
+  } catch (e) {
+    stimJson = null;
+    status($("truthStatus"), "Could not use this JSON: " + e.message, "err");
+  }
+});
+
+$("scoreTruthBtn").addEventListener("click", () => {
+  if (!stimJson) return status($("truthStatus"), "Load a stim-generate ground-truth JSON first.", "warn");
+  if (!gazeSamples.length) return status($("truthStatus"), "Load a gaze CSV first.", "warn");
+  try {
+    groundTruthMode = true;
+    lastScores = L.scoreGroundTruth(stimJson, gazeSamples, { radiusPx: parseFloat($("truthRadius").value) || undefined });
+    lastTimeline = null;
+    renderReport(lastScores);
+    status($("truthStatus"), "Ground-truth report ready.", "ok");
+  } catch (e) {
+    groundTruthMode = false;
+    status($("truthStatus"), "Ground-truth scoring failed: " + e.message, "err");
+  }
 });
 
 $("gazeFile").addEventListener("change", async () => {
@@ -250,16 +305,10 @@ async function analyzeWithLlm() {
   $("progress").style.width = "0%";
 }
 
-function scoreAndRender() {
-  if (!cachedFrameAnalyses) return status($("llmStatus"), "No stimulus timeline — run the LLM analysis or load a cache file.", "warn");
-  if (!gazeSamples.length) return status($("llmStatus"), "No gaze data loaded.", "warn");
-  const latencyWindowMs = (parseFloat($("latency").value) || 5) * 1000;
-  lastTimeline = L.buildStimulusTimeline(cachedFrameAnalyses);
-  lastScores = L.scoreStimuli(lastTimeline, gazeSamples, { latencyWindowMs });
-
+function renderReport(scores) {
   const sb = $("stimRows");
   sb.innerHTML = "";
-  for (const s of lastScores.stimuli) {
+  for (const s of scores.stimuli) {
     const tr = document.createElement("tr");
     tr.innerHTML = `<td>${s.name}</td><td>${G.fmtTime(s.startMs)}–${G.fmtTime(s.endMs)}</td>` +
       `<td>${(s.gazeOnObjectPct * 100).toFixed(1)}%</td><td>${s.gazeSamples}</td>` +
@@ -268,10 +317,12 @@ function scoreAndRender() {
   }
   const rb = $("reRows");
   rb.innerHTML = "";
-  if (!lastScores.reappearances.length) {
+  if (groundTruthMode) {
+    rb.innerHTML = '<tr><td colspan="7">Not applicable — stim-generate stimuli are continuously visible. Use the vision-LLM path for videos with disappearing objects.</td></tr>';
+  } else if (!scores.reappearances.length) {
     rb.innerHTML = '<tr><td colspan="7">No re-appearances detected.</td></tr>';
   } else {
-    for (const r of lastScores.reappearances) {
+    for (const r of scores.reappearances) {
       const tr = document.createElement("tr");
       tr.innerHTML = `<td>${r.name}</td><td>${G.fmtTime(r.onsetMs)}</td><td>${(r.gapMs / 1000).toFixed(1)}s</td>` +
         `<td>${r.selectedSameObject ? "✓ YES" : "—"}</td>` +
@@ -280,10 +331,21 @@ function scoreAndRender() {
       rb.appendChild(tr);
     }
   }
-  $("summary").textContent = L.summarize(lastScores);
+  $("summary").textContent = groundTruthMode ? L.summarizeGroundTruth(scores) : L.summarize(scores);
   $("exportJsonBtn").disabled = false;
   $("exportCsvBtn").disabled = false;
-  $("cacheBtn").disabled = false;
+  $("bindingCsvBtn").disabled = !groundTruthMode;
+  $("cacheBtn").disabled = groundTruthMode;
+}
+
+function scoreAndRender() {
+  if (!cachedFrameAnalyses) return status($("llmStatus"), "No stimulus timeline — run the LLM analysis or load a cache file.", "warn");
+  if (!gazeSamples.length) return status($("llmStatus"), "No gaze data loaded.", "warn");
+  const latencyWindowMs = (parseFloat($("latency").value) || 5) * 1000;
+  groundTruthMode = false;
+  lastTimeline = L.buildStimulusTimeline(cachedFrameAnalyses);
+  lastScores = L.scoreStimuli(lastTimeline, gazeSamples, { latencyWindowMs });
+  renderReport(lastScores);
   status($("llmStatus"), "Report ready.", "ok");
 }
 
@@ -291,8 +353,20 @@ $("analyzeBtn").addEventListener("click", analyzeWithLlm);
 $("reuseBtn").addEventListener("click", () => { gazeSamples.length ? scoreAndRender() : status($("llmStatus"), "Load a gaze CSV first.", "warn"); });
 
 $("exportJsonBtn").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify({ scores: lastScores, timeline: { intervals: lastTimeline.intervals, reappearances: lastTimeline.reappearances } }, null, 2)], { type: "application/json" });
+  const payload = groundTruthMode
+    ? { groundTruth: true, stimulus: lastScores.meta, scores: { stimuli: lastScores.stimuli, reappearances: [] }, assignments: lastScores.assignments }
+    : { scores: lastScores, timeline: { intervals: lastTimeline.intervals, reappearances: lastTimeline.reappearances } };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   G.download("fusion-report.json", blob);
+});
+
+$("bindingCsvBtn").addEventListener("click", () => {
+  if (!lastScores || !lastScores.assignments) return;
+  const rows = [["tVideoMs", "x", "y", "nearestObject", "nearestDistPx", "onObject"]];
+  for (const a of lastScores.assignments) {
+    rows.push([a.tMs, a.x, a.y, a.nearestObject || "", a.nearestDistPx != null ? a.nearestDistPx : "", a.onObject]);
+  }
+  G.download("gaze-object-binding.csv", new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv" }));
 });
 
 $("exportCsvBtn").addEventListener("click", () => {

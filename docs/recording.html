@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>Synchronized webcam + stimulus capture, with no live trials</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html" class=active>Recording</a><a href="analysis.html">Analysis</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html" class=active>Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
 <main>
 
 <div class="card">
@@ -17,7 +17,7 @@
 <li><b>Session label</b> — becomes the file-name prefix (e.g. <code>student01-20260101T1201.webm</code>).</li>
 <li><b>Stimulus video</b> — any browser-playable file; its duration is stored in the session metadata.</li>
 <li><b>Enable webcam</b> — loads the MediaPipe face-landmarker (used only for live calibration if you opt in) and starts the preview.</li>
-<li><b>Capture the stimulus screen</b> (optional) — uses the browser's screen capture to record the tab/window that plays the video. Strongly recommended when you will run fusion: afterward you score gaze against exactly what the student saw, frame-locked.</li>
+<li><b>Capture the stimulus screen</b> (optional) — uses the browser's screen capture to record the tab/window that plays the video. Only needed for the vision-LLM fusion path on videos you didn't generate; when the stimulus comes from <code>stim-generate/</code>, its JSON already contains exact object positions and the screen never needs recording.</li>
 </ul>
 </div>
 <div class="card">

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refinement guide — Eye Gaze Study</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site"><h1>Eye Gaze Study</h1><p>LLM verification of the landmark track — consensus gaze, blind spots, circle comparison</p></header>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html" class=active>Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
+<main>
+
+<div class="card">
+<h2>Why a second pass</h2>
+<p>The landmark engine estimates gaze per frame, but fast head movement can disrupt MediaPipe:
+the face mesh flickers, calibration drifts, or the track jumps. The refinement pass sends
+sampled <b>webcam frames</b> to a vision LLM (Kimi via OpenRouter by default; OpenAI,
+Anthropic, or Gemini keys also work) and asks it to judge where the student is looking from
+<b>pupil position relative to the eye corners</b> plus <b>nose/head orientation</b> — a
+completely independent estimate. The two tracks are then compared and merged into a
+<b>consensus</b> file.</p>
+</div>
+<div class="card">
+<h2>Inputs</h2>
+<ul>
+<li><b>Webcam recording</b> — the <code>.webm</code> from the session.</li>
+<li><b>Session JSON</b> — supplies the recording↔video clock offset and the fullscreen letterbox geometry, so corrections happen in the same screen coordinates the LLM effectively sees.</li>
+<li><b>Original gaze CSV</b> — the landmark-engine export from the analysis page.</li>
+</ul>
+</div>
+<div class="card">
+<h2>How the consensus is built</h2>
+<ul>
+<li><b>Anchors</b> — at each VLM frame (default every 500 ms) the estimate is compared with the median landmark position within ±300 ms. If they agree (within 12% of screen) the track is confirmed; if they disagree, the difference becomes a correction anchor weighted by the model's confidence.</li>
+<li><b>Correction field</b> — anchors are blended with a triangular kernel (±1.2 s) into a smooth offset over time, which is applied to the landmark track. Corrections fade out where there is no VLM support, so the original data is preserved elsewhere.</li>
+<li><b>Gap fill</b> — landmark dropouts (<code>face=0</code>) within 600 ms of a usable VLM estimate are re-filled from it (interpolated between two anchors when available).</li>
+<li><b>Exclusions</b> — frames judged <code>eyes_closed</code> / looking away / low confidence never correct the track; they only mark samples as not-on-screen.</li>
+</ul>
+<p>Every consensus row keeps the original coordinates, so you can audit exactly what the LLM changed: <code>source</code> is <code>landmark</code> (untouched), <code>corrected</code> (offset applied), <code>vlm</code> (gap re-filled), or <code>dropped</code>.</p>
+</div>
+<div class="card">
+<h2>Outputs</h2>
+<ul>
+<li><b><code>consensus.gaze.csv</code></b> — <code>tRecMs, tVideoMs, x, y, xOriginal, yOriginal, face, source, confidence</code> in video-frame coordinates (same space as the analyzer export). This is the recommended input for the fusion page.</li>
+<li><b><code>refine-report.json</code></b> — the stats (agreement %, corrections, mean/max shift), every anchor with its offset and agreement flag, and the full per-sample consensus.</li>
+<li><b>Blind-spot plot</b> — all consensus points drawn on <b>frame 1</b> of the stimulus video, colored blue (session start) → red (end), with an optional 12×8 grid where red cells received <b>zero</b> gaze — candidate blind spots. Exportable as PNG.</li>
+<li><b>Circle comparison</b> — load the stim-generate ground-truth JSON to score the consensus gaze against the true circle positions (same scoring as the fusion page's ground-truth path).</li>
+</ul>
+</div>
+<div class="card">
+<h2>Practical notes</h2>
+<ul>
+<li>Cost scales with frames; 500 ms over a 60 s recording is 120 frames — typically a few cents on OpenRouter.</li>
+<li>Check the agreement % first: high agreement means the landmark track was healthy and the LLM pass is mostly confirmation. Low agreement plus large mean shift is exactly the head-movement case this pass exists for.</li>
+<li>Treat consensus coordinates as video-frame normalized (0–1), like all analyzer exports.</li>
+<li>The LLM pass refines regions-of-interest; it does not upgrade webcam gaze to clinical precision. See <a href="methods.html">Methods &amp; accuracy</a>.</li>
+</ul>
+</div>
+
+</main>
+<footer class="site">Eye Gaze Study · Apache-2.0 · <a href="https://github.com/mrhunsaker/Eye_gaze_tracking-">source on GitHub</a> · app runs entirely in your browser</footer>
+</body>
+</html>

@@ -60,7 +60,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return super().translate_path(path)
 
     def do_GET(self):
-        if self.path.split("?", 1)[0] == "/env.json":
+        route = self.path.split("?", 1)[0]
+        if route == "/":
+            self.send_response(302)
+            self.send_header("Location", "/app/index.html")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if route == "/env.json":
             body = json.dumps(read_dotenv()).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -73,7 +80,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 def main():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    url = f"http://127.0.0.1:{PORT}/index.html"
+    url = f"http://127.0.0.1:{PORT}/app/index.html"
     env_keys = ", ".join(sorted(read_dotenv())) or "no .env loaded"
     print(f"Eye Gaze Study serving at {url}  (Ctrl+C to stop)")
     print(f"Config: {env_keys}")

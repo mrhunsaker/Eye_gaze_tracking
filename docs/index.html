@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>Documentation home — webcam gaze studies that never ask a student to hold still</p></header>
-<nav class="tabs"><a href="index.html" class=active>Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
+<nav class="tabs"><a href="index.html" class=active>Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
 <main>
 
 <div class="card">
@@ -22,10 +22,12 @@ still, and never wait for real-time processing.</p>
 <div class="card">
 <h2>The pipeline</h2>
 <table>
-<tr><th>Stage</th><th>Page</th><th>What happens</th></tr>
-<tr><td>1 · Record</td><td><code>index.html</code></td><td>One click starts the webcam recording and the stimulus video together on a shared clock. Optional 9-point calibration. Optional capture of the stimulus screen itself.</td></tr>
-<tr><td>2 · Analyze</td><td><code>analyze.html</code></td><td>Offline gaze estimation from the recording: MediaPipe landmarks (calibrated, head-pose-aware, dropout-interpolated) or a vision-LLM attention-zone engine. Gaze-over-time plot, fixations, cumulative heat map, visual-field-gap report, CSV exports.</td></tr>
-<tr><td>3 · Fuse</td><td><code>fusion.html</code></td><td>A vision LLM labels objects and their screen regions at sampled timestamps; those regions are intersected with the gaze timeline to score tracking, look latency, and re-selection of an object after a break.</td></tr>
+<tr><th>Stage</th><th>Where</th><th>What happens</th></tr>
+<tr><td>0 · Generate</td><td><code>stim-generate/</code></td><td>Optional but recommended: build the controlled 5-circle stimulus video and its ground-truth JSON log of every object's exact position at 0.25 s bins.</td></tr>
+<tr><td>1 · Record</td><td><code>app/index.html</code></td><td>One click starts the webcam recording and the stimulus video together on a shared clock. Fullscreen playback. Optional 9-point calibration (also fullscreen). Screen capture is optional and not needed for ground-truth fusion.</td></tr>
+<tr><td>2 · Analyze</td><td><code>app/analyze.html</code></td><td>Offline gaze estimation from the recording: MediaPipe landmarks (calibrated, head-pose-aware, dropout-interpolated) or a vision-LLM attention-zone engine. Gaze-over-time plot, fixations, cumulative heat map, visual-field-gap report, CSV exports.</td></tr>
+<tr><td>3 · Refine</td><td><code>app/refine.html</code></td><td>A vision LLM re-reads the webcam recording (pupils + nose/head orientation) to verify the landmark track and correct it where head movement disrupted it; original + refined tracks are merged into a consensus gaze file, plotted on video frame 1 to expose blind spots, and scored against the stim-generate circles.</td></tr>
+<tr><td>4 · Fuse</td><td><code>app/fusion.html</code></td><td><b>Ground truth (recommended):</b> gaze samples are bound directly to the stim-generate JSON's exact object positions (interpolated to each gaze sample's time) — deterministic, no API key. <b>Vision LLM (arbitrary videos):</b> the model labels objects and screen regions at sampled timestamps to score tracking, look latency, and re-selection of an object after a break.</td></tr>
 </table>
 </div>
 <div class="card">
@@ -44,7 +46,8 @@ still, and never wait for real-time processing.</p>
 <li><a href="quickstart.html">Quick start</a> — serve the app with <code>uv run serve.py</code> (isolated environment) or use GitHub Pages.</li>
 <li><a href="recording.html">Recording guide</a> — run your first session.</li>
 <li><a href="analysis.html">Analysis guide</a> — pick an engine, read the plots.</li>
-<li><a href="fusion.html">Fusion guide</a> — add a vision LLM and score stimulus behavior.</li>
+<li><a href="refine.html">Refinement guide</a> — let a vision LLM verify the track and build the consensus file.</li>
+<li><a href="fusion.html">Fusion guide</a> — score stimulus behavior from the generator's ground-truth JSON (no API key) or with a vision LLM.</li>
 </ol>
 </div>
 

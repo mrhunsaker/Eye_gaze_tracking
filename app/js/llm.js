@@ -3,7 +3,7 @@ const Llm = {
 
   loadEnvConfig() {
     if (!this._envConfigPromise) {
-      this._envConfigPromise = fetch("env.json", { cache: "no-store" })
+      this._envConfigPromise = fetch("/env.json", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : {}))
         .catch(() => ({}));
     }
@@ -157,6 +157,153 @@ For each object return:
 - "moving": whether this object is something that moves/animates in a video like this
 Also return "scene": a one-sentence description.
 Answer with ONLY a JSON object: {"scene": "...", "objects": [{"name": "...", "bbox": [l, t, w, h], "moving": true}]}`,
+
+  stimRadiusPx(json, fallbackPx = 22) {
+    const r = json && (json.circle_radius_px != null ? json.circle_radius_px : json.radius_px);
+    const n = Number(r);
+    return Number.isFinite(n) && n > 0 ? n : fallbackPx;
+  },
+
+  stimPositionAt(json, name, tSec) {
+    const samples = json.samples || [];
+    if (!samples.length) return null;
+    const at = (s) => {
+      const c = s.circles && s.circles[name];
+      return c ? { x: c.x, y: c.y } : null;
+    };
+    if (tSec <= samples[0].time_s) return at(samples[0]);
+    const last = samples[samples.length - 1];
+    if (tSec >= last.time_s) return at(last);
+    let lo = 0;
+    let hi = samples.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (samples[mid].time_s <= tSec) lo = mid;
+      else hi = mid;
+    }
+    const a = samples[lo];
+    const b = samples[hi];
+    const ca = at(a);
+    const cb = at(b);
+    if (!ca || !cb) return ca || cb;
+    const f = (tSec - a.time_s) / Math.max(1e-9, b.time_s - a.time_s);
+    return { x: ca.x + (cb.x - ca.x) * f, y: ca.y + (cb.y - ca.y) * f };
+  },
+
+  scoreGroundTruth(json, gazeSamples, opts = {}) {
+    if (!json || !Array.isArray(json.samples) || !json.samples.length) {
+      throw new Error("Stimulus JSON has no samples array.");
+    }
+    const radiusPx = opts.radiusPx || this.stimRadiusPx(json);
+    const width = Number(json.width) || 1920;
+    const height = Number(json.height) || 1080;
+    const names = Object.keys(json.samples[0].circles || {});
+    if (!names.length) throw new Error("Stimulus JSON samples have no circles.");
+    const first = json.samples[0];
+    const last = json.samples[json.samples.length - 1];
+    const t0Ms = first.time_s * 1000;
+    const tEndMs = last.time_s * 1000;
+    const trackingThreshold = opts.trackingThreshold || 0.4;
+
+    const gaze = gazeSamples.filter(
+      (s) => s.face && isFinite(s.x) && isFinite(s.y) && s.t >= t0Ms && s.t <= tEndMs
+    );
+
+    const stats = {};
+    for (const n of names) stats[n] = { hits: 0, total: 0, firstHitMs: null };
+    const assignments = [];
+    for (const g of gaze) {
+      const tSec = g.t / 1000;
+      const gx = g.x * width;
+      const gy = g.y * height;
+      let best = null;
+      const inside = [];
+      for (const name of names) {
+        const p = this.stimPositionAt(json, name, tSec);
+        if (!p) continue;
+        const distPx = Math.hypot(p.x - gx, p.y - gy);
+        if (!best || distPx < best.distPx) best = { name, distPx };
+        if (distPx <= radiusPx) inside.push(name);
+      }
+      for (const n of names) {
+        stats[n].total += 1;
+        if (inside.indexOf(n) !== -1) {
+          stats[n].hits += 1;
+          if (stats[n].firstHitMs == null) stats[n].firstHitMs = g.t;
+        }
+      }
+      assignments.push({
+        tMs: Math.round(g.t),
+        x: g.x,
+        y: g.y,
+        nearestObject: best ? best.name : null,
+        nearestDistPx: best ? Math.round(best.distPx) : null,
+        onObject: inside.join("|") || "",
+      });
+    }
+
+    const stimuli = names.map((name) => {
+      const st = stats[name];
+      const pct = st.total ? st.hits / st.total : 0;
+      return {
+        name,
+        startMs: Math.round(t0Ms),
+        endMs: Math.round(tEndMs),
+        durMs: Math.round(tEndMs - t0Ms),
+        bbox: null,
+        moving: true,
+        groundTruth: true,
+        gazeSamples: st.total,
+        gazeOnObjectPct: pct,
+        tracked: st.total > 0 && pct >= trackingThreshold,
+        seen: st.hits > 0,
+        firstHitMs: st.firstHitMs,
+      };
+    });
+
+    return {
+      stimuli,
+      reappearances: [],
+      assignments,
+      meta: {
+        source: "stim-generate",
+        videoFile: json.video_file || null,
+        width,
+        height,
+        radiusPx,
+        sampleIntervalS: json.sample_interval_s || null,
+        bins: json.samples.length,
+        t0Ms: Math.round(t0Ms),
+        tEndMs: Math.round(tEndMs),
+        gazeSamples: gaze.length,
+      },
+    };
+  },
+
+  summarizeGroundTruth(scores) {
+    const m = scores.meta || {};
+    const lines = [];
+    lines.push(
+      `Ground-truth scoring from stim-generate JSON (${m.bins} bins at ${m.sampleIntervalS}s, radius ${m.radiusPx}px; ${m.gazeSamples} gaze samples matched).`
+    );
+    const tracked = scores.stimuli.filter((s) => s.tracked);
+    lines.push(
+      `Objects tracked (\u226540% of gaze within the true object position while visible): ${tracked.length}${tracked.length ? " \u2014 " + tracked.map((s) => s.name).join(", ") : ""}.`
+    );
+    const firstHits = scores.stimuli.filter((s) => s.firstHitMs != null);
+    if (firstHits.length) {
+      const parts = firstHits
+        .slice()
+        .sort((a, b) => a.firstHitMs - b.firstHitMs)
+        .map((s) => `${s.name} ${(s.firstHitMs / 1000).toFixed(1)}s`);
+      lines.push(`Time to first look per object: ${parts.join("; ")}.`);
+    } else {
+      lines.push("No gaze samples landed on any object \u2014 check that the gaze CSV covers the stimulus video times.");
+    }
+    lines.push("");
+    lines.push("Re-appearance scoring is not applicable: stim-generate stimuli are continuously visible. Use the vision-LLM path below for videos with disappearing objects.");
+    return lines.join("\n");
+  },
 
   buildStimulusTimeline(frameAnalyses, mergeToleranceMs = 1500) {
     const objects = [];

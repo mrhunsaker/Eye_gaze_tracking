@@ -4,29 +4,66 @@
   "height": 1080,
   "fps": 60,
   "duration_s": 60,
-  "sample_interval_s": 0.5,
-  "circle_colors": ["red", "orange", "yellow", "green", "blue"],
+  "sample_interval_s": 0.25,
+  "circle_colors": [
+    "red",
+    "orange",
+    "yellow",
+    "green",
+    "blue"
+  ],
+  "circle_radius_px": 22,
   "samples": [
     {
       "time_s": 0.0,
       "frame": 0,
       "circles": {
-        "red": { "x": 28.0, "y": 28.0 },
-        "orange": { "x": 960.0, "y": 540.0 },
-        "yellow": { "x": 1892.0, "y": 28.0 },
-        "green": { "x": 1892.0, "y": 1052.0 },
-        "blue": { "x": 960.0, "y": 540.0 }
+        "red": {
+          "x": 764.28,
+          "y": 230.24
+        },
+        "orange": {
+          "x": 1892,
+          "y": 28
+        },
+        "yellow": {
+          "x": 1301.9,
+          "y": 312.53
+        },
+        "green": {
+          "x": 1430.55,
+          "y": 481.3
+        },
+        "blue": {
+          "x": 73.62,
+          "y": 840.95
+        }
       }
     },
     {
-      "time_s": 0.5,
-      "frame": 30,
+      "time_s": 0.25,
+      "frame": 15,
       "circles": {
-        "red": { "x": 123.4, "y": 28.0 },
-        "orange": { "x": 1410.2, "y": 28.0 },
-        "yellow": { "x": 1892.0, "y": 310.5 },
-        "green": { "x": 1620.8, "y": 1052.0 },
-        "blue": { "x": 1180.1, "y": 640.3 }
+        "red": {
+          "x": 902.1,
+          "y": 315.11
+        },
+        "orange": {
+          "x": 1892,
+          "y": 150.67
+        },
+        "yellow": {
+          "x": 1267.8,
+          "y": 267.42
+        },
+        "green": {
+          "x": 1396.42,
+          "y": 474.41
+        },
+        "blue": {
+          "x": 156.96,
+          "y": 637.69
+        }
       }
     }
   ]

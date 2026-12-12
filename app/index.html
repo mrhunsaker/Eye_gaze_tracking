@@ -14,7 +14,8 @@
 <nav class="tabs">
   <a href="index.html" class="active">1 · Record</a>
   <a href="analyze.html">2 · Analyze gaze</a>
-  <a href="fusion.html">3 · Stimulus fusion (LLM)</a>
+  <a href="refine.html">3 · Refine (LLM)</a>
+  <a href="fusion.html">4 · Stimulus fusion</a>
 </nav>
 
 <main>
@@ -152,13 +153,13 @@ function describeCameraError(e) {
 
 $("startCamBtn").addEventListener("click", async () => {
   try {
-    status($("setupStatus"), "Loading face landmark model…");
-    if (!landmarker) landmarker = await G.createLandmarker();
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       const err = new Error("not a secure context");
       err.name = "SecurityError";
       throw err;
     }
+    status($("setupStatus"), "Loading face landmark model…");
+    if (!landmarker) landmarker = await G.createLandmarker();
     status($("setupStatus"), "Requesting webcam…");
     camStream = await navigator.mediaDevices.getUserMedia({
       video: { width: { ideal: 640 }, height: { ideal: 480 } },
@@ -359,6 +360,7 @@ $("startSessionBtn").addEventListener("click", async () => {
   lastCalibration = null;
   recBlob = null;
   stimBlob = null;
+  screenChunks = [];
   $("downloads").innerHTML = "";
   status($("saveStatus"), "");
   $("startSessionBtn").disabled = true;

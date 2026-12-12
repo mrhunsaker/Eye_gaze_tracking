@@ -3,35 +3,115 @@ import json
 import math
 import os
 import subprocess
+from pathlib import Path
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 import pygame
 
 pygame.init()
 
-# --- Display & Timing Configuration ---
-WIDTH, HEIGHT = 1920, 1080
-FPS = 60
-DURATION_S = 60
-TOTAL_FRAMES = FPS * DURATION_S
-SAMPLE_INTERVAL_S = 0.5
+SCRIPT_DIR = Path(__file__).resolve().parent
 
-OUT_MP4 = "visual_field_5circles_60s.mp4"
-OUT_JSON = "visual_field_5circles_60s_0p5s.json"
-OUT_CSV = "visual_field_5circles_60s_frames.csv"
 
-# 5 circles in requested order: red, orange, yellow, green, blue
-CIRCLES = [
-    ("red",    (255, 65, 65),    22, 0.0 * math.pi, "perimeter_cw"),
-    ("orange", (255, 145, 35),   22, 0.4 * math.pi, "corners_and_edges"),
-    ("yellow", (250, 220, 50),   22, 0.8 * math.pi, "extremes_sweep"),
-    ("green",  (55, 225, 105),   22, 1.2 * math.pi, "perimeter_ccw"),
-    ("blue",   (70, 150, 255),   22, 1.6 * math.pi, "lissajous_borders"),
-]
+def _load_dotenv():
+    values = {}
+    for candidate in (SCRIPT_DIR / ".env", SCRIPT_DIR.parent / ".env"):
+        if not candidate.is_file():
+            continue
+        for line in candidate.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            values.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+    return values
+
+
+_DOTENV = _load_dotenv()
+
+
+def _cfg(key, default, cast=str):
+    raw = os.environ.get(key)
+    if raw is None or raw == "":
+        raw = _DOTENV.get(key, "")
+    if raw is None or raw == "":
+        return default
+    try:
+        return cast(raw)
+    except ValueError:
+        raise SystemExit(f"Invalid value for {key}: {raw!r} (expected {cast.__name__})")
+
+
+# --- Display & Timing Configuration (overridable via .env / environment, see .env.template) ---
+WIDTH = _cfg("STIM_WIDTH", 1920, int)
+HEIGHT = _cfg("STIM_HEIGHT", 1080, int)
+FPS = _cfg("STIM_FPS", 60, int)
+DURATION_S = _cfg("STIM_DURATION_S", 60.0, float)
+SAMPLE_INTERVAL_S = _cfg("STIM_SAMPLE_INTERVAL_S", 0.25, float)
+
+# Circle radius in px; also written to the JSON so the fusion page can derive
+# exact object bounding boxes without asking the user.
+RADIUS_PX = _cfg("STIM_RADIUS_PX", 22, int)
+
+TOTAL_FRAMES = int(FPS * DURATION_S)
+
+PALETTE = {
+    "red": (255, 65, 65),
+    "orange": (255, 145, 35),
+    "yellow": (250, 220, 50),
+    "green": (55, 225, 105),
+    "blue": (70, 150, 255),
+    "white": (240, 240, 240),
+    "magenta": (255, 60, 220),
+    "cyan": (60, 220, 255),
+    "purple": (170, 80, 255),
+}
+TRAJECTORY_MODES = (
+    "perimeter_cw",
+    "corners_and_edges",
+    "extremes_sweep",
+    "perimeter_ccw",
+    "lissajous_borders",
+)
+
+
+def _parse_circles(spec, radius):
+    entries = [e.strip() for e in spec.split(",") if e.strip()]
+    if not 1 <= len(entries) <= 8:
+        raise SystemExit("STIM_CIRCLES must list between 1 and 8 'color:mode' entries")
+    circles = []
+    for i, entry in enumerate(entries):
+        name, _, mode = entry.partition(":")
+        name = name.strip().lower()
+        mode = (mode.strip() or "lissajous_borders").strip()
+        if name not in PALETTE:
+            raise SystemExit(f"STIM_CIRCLES: unknown color {name!r} (choose from {', '.join(sorted(PALETTE))})")
+        if mode not in TRAJECTORY_MODES:
+            raise SystemExit(f"STIM_CIRCLES: unknown mode {mode!r} (choose from {', '.join(TRAJECTORY_MODES)})")
+        circles.append((name, PALETTE[name], radius, i * 0.4 * math.pi, mode))
+    return circles
+
+
+CIRCLES = _parse_circles(
+    _cfg(
+        "STIM_CIRCLES",
+        "red:perimeter_cw,orange:corners_and_edges,yellow:extremes_sweep,green:perimeter_ccw,blue:lissajous_borders",
+    ),
+    RADIUS_PX,
+)
+
+OUT_PREFIX = _cfg("STIM_OUTPUT_PREFIX", "visual_field_5circles")
+CRF = _cfg("STIM_CRF", 18, int)
+FFMPEG_PRESET = _cfg("STIM_PRESET", "medium")
+_INTERVAL_TAG = str(SAMPLE_INTERVAL_S).replace(".", "p")
+_OUT_DIR = SCRIPT_DIR
+OUT_MP4 = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s.mp4")
+OUT_JSON = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_{_INTERVAL_TAG}s.json")
+OUT_CSV = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_frames.csv")
 
 # Keep margins small so circles reach far-left, far-right, top, bottom, and corners
-MARGIN_X = 28
-MARGIN_Y = 28
+MARGIN_X = _cfg("STIM_MARGIN_X", 28, int)
+MARGIN_Y = _cfg("STIM_MARGIN_Y", 28, int)
 MIN_X, MAX_X = MARGIN_X, WIDTH - MARGIN_X
 MIN_Y, MAX_Y = MARGIN_Y, HEIGHT - MARGIN_Y
 SPAN_X = MAX_X - MIN_X
@@ -85,7 +165,7 @@ def circle_position(idx: int, mode: str, phase: float, t: float) -> tuple[float,
             (MIN_X, MAX_Y),
         ]
         seg_dur = 1.5
-        c_idx = int((t / seg_dur + idx) % 4)
+        c_idx = int((t / seg_dur + idx) % 4) % 4
         frac = ((t / seg_dur + idx) % 1.0)
         # Dwell briefly at corners/edges while gliding smoothly between them
         eased = 0.5 - 0.5 * math.cos(math.pi * min(1.0, frac * 1.35))
@@ -138,25 +218,25 @@ ffmpeg_cmd = [
     "-r", str(FPS),
     "-i", "-",
     "-c:v", "libx264",
-    "-preset", "medium",
-    "-crf", "18",
+    "-preset", FFMPEG_PRESET,
+    "-crf", str(CRF),
     "-pix_fmt", "yuv420p",
     OUT_MP4,
 ]
 
 proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE)
 
-# Build exact 0.5s sample timestamps: 0.0, 0.5, 1.0, ..., 60.0
-num_half_sec_steps = int(round(DURATION_S / SAMPLE_INTERVAL_S))
-half_sec_samples = []
-for step in range(num_half_sec_steps + 1):
+# Build exact sample timestamps: 0.0, SAMPLE_INTERVAL_S, 2*SAMPLE_INTERVAL_S, ..., DURATION_S
+num_sample_steps = int(round(DURATION_S / SAMPLE_INTERVAL_S))
+samples = []
+for step in range(num_sample_steps + 1):
     t_sample = round(step * SAMPLE_INTERVAL_S, 3)
     frame_sample = min(TOTAL_FRAMES - 1, int(round(t_sample * FPS)))
     circles_map = {}
     for idx, (name, _, _, phase, mode) in enumerate(CIRCLES):
         sx, sy = circle_position(idx, mode, phase, t_sample)
         circles_map[name] = {"x": round(sx, 2), "y": round(sy, 2)}
-    half_sec_samples.append({
+    samples.append({
         "time_s": t_sample,
         "frame": frame_sample,
         "circles": circles_map,
@@ -198,14 +278,15 @@ if rc != 0:
     raise RuntimeError(f"ffmpeg exited with code {rc}")
 
 json_payload = {
-    "video_file": OUT_MP4,
+    "video_file": Path(OUT_MP4).name,
     "width": WIDTH,
     "height": HEIGHT,
     "fps": FPS,
     "duration_s": DURATION_S,
     "sample_interval_s": SAMPLE_INTERVAL_S,
     "circle_colors": [c[0] for c in CIRCLES],
-    "samples": half_sec_samples,
+    "circle_radius_px": RADIUS_PX,
+    "samples": samples,
 }
 
 with open(OUT_JSON, "w", encoding="utf-8") as f_json:
@@ -220,7 +301,7 @@ under_visited = [
 ]
 
 print(f"Wrote video: {OUT_MP4}")
-print(f"Wrote 0.5s JSON: {OUT_JSON} ({len(half_sec_samples)} time points from 0.0s to {DURATION_S}.0s)")
+print(f"Wrote JSON: {OUT_JSON} ({len(samples)} time points at {SAMPLE_INTERVAL_S}s from 0.0s to {DURATION_S}.0s)")
 print(f"Wrote frame CSV: {OUT_CSV}")
 print(f"Minimum distinct circles visiting any {GRID_COLS}x{GRID_ROWS} cell: {min_visits}")
 if under_visited:

@@ -24,11 +24,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Assemble site (docs + app under /app)
         run: |
-          mkdir -p site/app
+          mkdir -p site
           cp -r docs/. site/
-          cp index.html analyze.html fusion.html site/app/
-          cp -r js site/app/js
-          cp styles.css site/app/styles.css
+          cp -r app site/app
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

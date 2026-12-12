@@ -7,20 +7,34 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="site"><h1>Eye Gaze Study</h1><p>Score gaze against what was on screen, using a vision LLM</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="fusion.html" class=active>Fusion</a><a href="methods.html">Methods</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
+<header class="site"><h1>Eye Gaze Study</h1><p>Score gaze against what was on screen — from the generator's ground truth, or a vision LLM</p></header>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html" class=active>Fusion</a><a href="methods.html">Methods</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
 <main>
 
 <div class="card">
-<h2>Inputs</h2>
+<h2>Ground truth — stim-generate JSON (recommended)</h2>
+<p>If the stimulus was built with <code>stim-generate/generate_stimulus.py</code>, its JSON
+export (<code>visual_field_5circles_60s_0p25s.json</code>) contains every circle's exact
+pixel position every <b>0.25 s</b>, plus <code>circle_radius_px</code>. Fusion becomes
+deterministic:</p>
 <ul>
-<li><b>Stimulus video</b> — the original file, or better, the captured <code>.stimulus.webm</code> (exactly what the student saw).</li>
-<li><b>Gaze CSV</b> — exported from the analysis page; must contain <code>tVideoMs, x, y</code> (the export includes them).</li>
-<li><b>Cached stimulus timeline</b> (optional) — a previous run's frame analyses, so you can re-score without API calls.</li>
+<li>Load the <b>gaze CSV</b> and the <b>ground-truth JSON</b>, then click <b>Score with ground truth</b>.</li>
+<li>Object positions are <b>linearly interpolated to each gaze sample's time</b>, so moving objects are scored exactly — the scoring is independent of the JSON's bin size.</li>
+<li>A sample is “on object” when it falls within the true circle radius; you can override the radius in the page.</li>
+<li>Outputs: % gaze on each object while visible, <b>tracked</b> flag (≥40%), time-to-first-look per object, and a <b>gaze → object binding CSV</b> (<code>tVideoMs, x, y, nearestObject, nearestDistPx, onObject</code>) that binds every gaze sample to the object positions.</li>
+<li>No API key, no cost, no screen capture — the screen never needs to be recorded because the object coordinates are already known.</li>
 </ul>
+<p class="hint">Re-appearance scoring does not apply here: stim-generate stimuli are continuously visible. Use the vision-LLM path for videos where objects disappear and return.</p>
 </div>
 <div class="card">
-<h2>Provider setup</h2>
+<h2>Vision-LLM path — arbitrary videos</h2>
+<h3>Inputs</h3>
+<ul>
+<li><b>Stimulus video</b> — the original file, or better, the captured <code>.stimulus.webm</code> (exactly what the student saw).</li>
+<li><b>Gaze CSV</b> — ideally the <code>consensus.gaze.csv</code> from the refine page (LLM-verified), otherwise the raw export from the analysis page; must contain <code>tVideoMs, x, y</code> (both exports include them).</li>
+<li><b>Cached stimulus timeline</b> (optional) — a previous run's frame analyses, so you can re-score without API calls.</li>
+</ul>
+<h3>Provider setup</h3>
 <ul>
 <li><b>OpenRouter</b> (default) with Kimi vision (<code>moonshotai/kimi-vl-a3b-thinking</code>), or OpenAI (ChatGPT), Anthropic (Claude), or Google (Gemini) with sensible default models.</li>
 <li>Keys stay in the browser; "Remember key" stores them in <code>localStorage</code> on that laptop only. Leave it unchecked on shared machines.</li>
@@ -28,7 +42,7 @@
 </ul>
 </div>
 <div class="card">
-<h2>What gets scored</h2>
+<h2>What gets scored (LLM path)</h2>
 <ul>
 <li><b>Stimulus intervals</b> — consecutive frames naming the same object are merged; each interval gets the % of gaze samples landing inside its bounding box while it was visible, a <b>seen</b> flag, and a <b>tracked</b> flag for moving objects (≥40% of gaze on the object).</li>
 <li><b>Re-appearance events</b> — when an object returns after a ≥3 s gap, the report says whether the student re-selected the same object (first look inside its region within the latency window, default 5 s), the look latency, and which object was fixated first when several were on screen.</li>

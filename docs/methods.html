@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>How gaze is estimated, and how far to trust it</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="fusion.html">Fusion</a><a href="methods.html" class=active>Methods</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html" class=active>Methods</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
 <main>
 
 <div class="card">
@@ -37,11 +37,35 @@ bounding boxes the fusion page produces — even when the video's aspect ratio d
 the screen's. Samples falling on letterbox bars are treated as not-on-video.</p>
 </div>
 <div class="card">
+<h2>Ground-truth stimulus fusion</h2>
+<p>When the stimulus comes from <code>stim-generate/</code>, object positions are known
+exactly from the generator's JSON log (0.25 s bins by default). Each gaze sample is
+matched against object positions <b>linearly interpolated to the sample's exact time</b>,
+so tracking of fast-moving objects is limited by the gaze sampling rate, not the JSON bin
+size. A sample is “on object” when its pixel distance to the interpolated center is
+within <code>circle_radius_px</code>. This path is deterministic and needs no model, API
+key, or screen recording; the vision-LLM path remains for arbitrary videos where object
+positions are not known in advance.</p>
+</div>
+<div class="card">
 <h2>Fixation detection</h2>
 <p>A velocity-threshold dispersion rule: consecutive samples moving slower than the
 threshold (default 0.12 screen-widths/s) for at least 120 ms form a fixation. This is a
 deliberately simple, tunable rule — tune it per population (lower threshold, longer minimum
 for calm adults; the reverse for children).</p>
+</div>
+<div class="card">
+<h2>LLM verification &amp; consensus</h2>
+<p>The refinement pass treats the vision LLM as an independent second measurement. Sampled
+webcam frames are judged for point-of-regard from pupil position relative to the eye corners
+plus nose/head orientation. Where the LLM agrees with the landmark track (within 12% of
+screen) the track is confirmed; where it disagrees, the difference becomes a confidence-
+weighted correction anchor. Anchors blend over ±1.2 s into a smooth correction field, so
+drift and head-movement glitches are pulled back toward the LLM's reading while corrections
+fade where the model has no support. Landmark dropouts within 600 ms of a usable estimate
+are re-filled from it. The result is a consensus file that keeps the original coordinates
+alongside the corrected ones, so every change is auditable. This improves region-of-interest
+accuracy under head movement; it does not make webcam gaze clinically precise.</p>
 </div>
 <div class="card">
 <h2>Vision-LLM zone engine</h2>

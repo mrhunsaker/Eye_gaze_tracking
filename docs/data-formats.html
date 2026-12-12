@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>Every file the app reads and writes</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="data-formats.html" class=active>Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="data-formats.html" class=active>Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
 <main>
 
 <div class="card">
@@ -44,11 +44,47 @@
 fixation with its mean position and duration.</p>
 </div>
 <div class="card">
+<h2><code>consensus.gaze.csv</code> / <code>refine-report.json</code> (written by the refine page)</h2>
+<p>The consensus CSV binds each sample to the video timeline in the same coordinate space
+as the analyzer export, but keeps the original coordinates for audit:</p>
+<table>
+<tr><th>Column</th><th>Meaning</th></tr>
+<tr><td><code>tRecMs</code>, <code>tVideoMs</code></td><td>Time in the webcam recording / stimulus.</td></tr>
+<tr><td><code>x</code>, <code>y</code></td><td>Consensus gaze in video-frame coordinates (empty if the point fell on a letterbox bar).</td></tr>
+<tr><td><code>xOriginal</code>, <code>yOriginal</code></td><td>The pre-refinement landmark position at the same sample.</td></tr>
+<tr><td><code>face</code></td><td>1 if a usable gaze position exists (landmark, corrected, or VLM-filled).</td></tr>
+<tr><td><code>source</code></td><td><code>landmark</code> (untouched), <code>corrected</code> (LLM correction field applied), <code>vlm</code> (dropout re-filled from the vision model), or <code>dropped</code>.</td></tr>
+<tr><td><code>confidence</code></td><td>Blend weight of the applied correction (0–1); empty for untouched samples.</td></tr>
+</table>
+<p>The refine report JSON adds the summary stats (agreement %, correction counts, mean/max
+shift), every VLM anchor with its offset and agreement flag, and the full per-sample list.</p>
+</div>
+<div class="card">
+<h2><code>stim-generate</code> ground-truth JSON (read by fusion)</h2>
+<p>Written by <code>stim-generate/generate_stimulus.py</code> next to the stimulus video:</p>
+<table>
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td><code>video_file</code>, <code>width</code>, <code>height</code>, <code>fps</code>, <code>duration_s</code></td><td>The video the coordinates describe.</td></tr>
+<tr><td><code>sample_interval_s</code></td><td>Bin size in seconds (0.25 by default). The fusion scorer interpolates between bins, so any bin size works.</td></tr>
+<tr><td><code>circle_colors</code>, <code>circle_radius_px</code></td><td>Object names and the radius (px) used to derive on-object hit testing.</td></tr>
+<tr><td><code>samples[]</code></td><td><code>{time_s, frame, circles:{red:{x,y}, …}}</code> — exact pixel positions per object per bin.</td></tr>
+</table>
+</div>
+<div class="card">
+<h2><code>gaze-object-binding.csv</code> (written by ground-truth fusion)</h2>
+<p><code>tVideoMs, x, y, nearestObject, nearestDistPx, onObject</code> — one row per gaze
+sample: the nearest object at that instant (positions interpolated from the ground-truth
+JSON), pixel distance to it, and a pipe-separated list of every object whose radius
+contains the sample. This binds eye movements directly to known screen positions.</p>
+</div>
+<div class="card">
 <h2><code>fusion-report.json</code> / <code>stimuli-gaze.csv</code> (written by fusion)</h2>
-<p>The JSON contains <code>scores.stimuli</code> (name, interval, bbox, gaze percentage,
-seen/tracked flags), <code>scores.reappearances</code> (onset, gap, latency,
-<code>selectedSameObject</code>, <code>firstLook</code>, distractors), and the underlying
-stimulus timeline. The CSV is the flat per-stimulus view.</p>
+<p>Vision-LLM path: the JSON contains <code>scores.stimuli</code> (name, interval, bbox,
+gaze percentage, seen/tracked flags), <code>scores.reappearances</code> (onset, gap,
+latency, <code>selectedSameObject</code>, <code>firstLook</code>, distractors), and the
+underlying stimulus timeline. Ground-truth path: the JSON contains
+<code>groundTruth: true</code>, the <code>stimulus</code> metadata (bins, radius), per-object
+scores, and the full <code>assignments</code> list. The CSV is the flat per-stimulus view.</p>
 </div>
 <div class="card">
 <h2><code>stimulus-timeline-cache.json</code></h2>
