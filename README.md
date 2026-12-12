@@ -1,6 +1,6 @@
 # Eye Gaze Study
 
-[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-4f8cff)](https://mrhunsaker.github.io/Eye_gaze_tracking-/)
+[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-4f8cff)](https://mrhunsaker.github.io/Eye_gaze_tracking/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 [![Runs on](https://img.shields.io/badge/runs%20on-laptop%20browser-8f6cff)](#quick-start)
 
@@ -117,7 +117,7 @@ SmartScreen notes, and troubleshooting. The build must run on Windows (no cross-
 
 Once Pages is enabled (Settings → Pages, or automatic via the included workflow), the app
 and the full documentation are served at
-**https://mrhunsaker.github.io/Eye_gaze_tracking-/** — app at [`/app/`](https://mrhunsaker.github.io/Eye_gaze_tracking-/app/),
+**https://mrhunsaker.github.io/Eye_gaze_tracking/** — app at [`/app/`](https://mrhunsaker.github.io/Eye_gaze_tracking/app/),
 docs at the site root.
 
 ### Typical session
@@ -226,7 +226,7 @@ Everything below is optional.
 VLM frame interval and confidence threshold on the refine page, fusion radius override and
 re-appearance look-latency window, and "remember key on this laptop". Each guide under
 [Documentation](#documentation) explains its page's controls; defaults are listed in the
-[design & logic documentation](https://mrhunsaker.github.io/Eye_gaze_tracking-/design.html).
+[design & logic documentation](https://mrhunsaker.github.io/Eye_gaze_tracking/design.html).
 
 **How to run everything:**
 
@@ -246,17 +246,17 @@ Full documentation publishes to GitHub Pages:
 
 | Page | Contents |
 | --- | --- |
-| [Home](https://mrhunsaker.github.io/Eye_gaze_tracking-/) | Overview and quick links |
-| [Quick start](https://mrhunsaker.github.io/Eye_gaze_tracking-/quickstart.html) | Setup, uv, first session in 5 minutes |
-| [Recording guide](https://mrhunsaker.github.io/Eye_gaze_tracking-/recording.html) | Calibration, synchronized capture, screen capture |
-| [Analysis guide](https://mrhunsaker.github.io/Eye_gaze_tracking-/analysis.html) | Both engines, sensitivity controls, heat maps, gap report |
-| [Refinement guide](https://mrhunsaker.github.io/Eye_gaze_tracking-/refine.html) | LLM verification, consensus file, blind-spot plot |
-| [Fusion guide](https://mrhunsaker.github.io/Eye_gaze_tracking-/fusion.html) | Ground-truth JSON scoring, vision-LLM setup, re-appearance events |
-| [Methods & accuracy](https://mrhunsaker.github.io/Eye_gaze_tracking-/methods.html) | How gaze estimation works, and how far to trust it |
-| [Design & logic](https://mrhunsaker.github.io/Eye_gaze_tracking-/design.html) | Full pipeline, decision points, parameters, and failure behavior with diagrams |
-| [Data formats](https://mrhunsaker.github.io/Eye_gaze_tracking-/data-formats.html) | Every file schema the app reads and writes |
-| [Privacy & security](https://mrhunsaker.github.io/Eye_gaze_tracking-/privacy.html) | Data flow, key storage, reporting |
-| [FAQ / troubleshooting](https://mrhunsaker.github.io/Eye_gaze_tracking-/faq.html) | Common failures and fixes |
+| [Home](https://mrhunsaker.github.io/Eye_gaze_tracking/) | Overview and quick links |
+| [Quick start](https://mrhunsaker.github.io/Eye_gaze_tracking/quickstart.html) | Setup, uv, first session in 5 minutes |
+| [Recording guide](https://mrhunsaker.github.io/Eye_gaze_tracking/recording.html) | Calibration, synchronized capture, screen capture |
+| [Analysis guide](https://mrhunsaker.github.io/Eye_gaze_tracking/analysis.html) | Both engines, sensitivity controls, heat maps, gap report |
+| [Refinement guide](https://mrhunsaker.github.io/Eye_gaze_tracking/refine.html) | LLM verification, consensus file, blind-spot plot |
+| [Fusion guide](https://mrhunsaker.github.io/Eye_gaze_tracking/fusion.html) | Ground-truth JSON scoring, vision-LLM setup, re-appearance events |
+| [Methods & accuracy](https://mrhunsaker.github.io/Eye_gaze_tracking/methods.html) | How gaze estimation works, and how far to trust it |
+| [Design & logic](https://mrhunsaker.github.io/Eye_gaze_tracking/design.html) | Full pipeline, decision points, parameters, and failure behavior with diagrams |
+| [Data formats](https://mrhunsaker.github.io/Eye_gaze_tracking/data-formats.html) | Every file schema the app reads and writes |
+| [Privacy & security](https://mrhunsaker.github.io/Eye_gaze_tracking/privacy.html) | Data flow, key storage, reporting |
+| [FAQ / troubleshooting](https://mrhunsaker.github.io/Eye_gaze_tracking/faq.html) | Common failures and fixes |
 
 The same documents live in [`docs/`](docs/) in this repository.
 
@@ -287,7 +287,7 @@ docs/               Documentation site (published to GitHub Pages)
 - Ground-truth fusion (stim-generate JSON) sends nothing anywhere. Vision-LLM fusion sends
   **only downscaled stimulus frames** — never webcam footage — to the chosen provider.
 - See [SECURITY.md](SECURITY.md) for reporting vulnerabilities and
-  [the privacy docs](https://mrhunsaker.github.io/Eye_gaze_tracking-/privacy.html) for the
+  [the privacy docs](https://mrhunsaker.github.io/Eye_gaze_tracking/privacy.html) for the
   full data-flow description.
 
 ## Contributing

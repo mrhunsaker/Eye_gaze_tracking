@@ -15,7 +15,7 @@ deploy it somewhere (e.g. GitHub Pages), you are responsible for tracking update
 
 **Do not open a public issue for security problems.**
 
-Use [GitHub private vulnerability reporting](https://github.com/mrhunsaker/Eye_gaze_tracking-/security/advisories/new)
+Use [GitHub private vulnerability reporting](https://github.com/mrhunsaker/Eye_gaze_tracking/security/advisories/new)
 (Repository → Security → Report a vulnerability). Include:
 
 - What data could be exposed or what could go wrong

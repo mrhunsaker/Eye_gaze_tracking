@@ -56,7 +56,7 @@ offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the
 community leaders responsible for enforcement through
-[GitHub private reporting](https://github.com/mrhunsaker/Eye_gaze_tracking-/security/advisories/new)
+[GitHub private reporting](https://github.com/mrhunsaker/Eye_gaze_tracking/security/advisories/new)
 or by contacting the repository owner directly. All complaints will be reviewed and
 investigated promptly and fairly.
 
