@@ -134,9 +134,81 @@ capture option can stay off.
 Every generator setting is optional and configurable from `.env` — duration, fps,
 resolution, 0.25 s sample interval, circle radius, margins, the circle list
 (`color:mode` pairs, e.g. `STIM_CIRCLES=red:perimeter_cw,blue:lissajous_borders`), output
-file names, and ffmpeg quality. See `.env.template` (section *Stimulus generation*) for the
-full annotated list; outputs are always written next to `generate_stimulus.py` with names
+file names, and ffmpeg quality. See [Configuration reference](#configuration-reference)
+for the full list; outputs are always written next to `generate_stimulus.py` with names
 derived from your duration and sample-interval settings.
+
+**Trajectory modes** (the `mode` in each `color:mode` pair — how that circle moves):
+
+| Mode | Motion | Role |
+| --- | --- | --- |
+| `perimeter_cw` | Outer border clockwise (through all 4 corners) + center wobble | Edge and corner coverage |
+| `corners_and_edges` | Corner-to-corner hops with eased glide and a dwell at each corner | Concentrates samples exactly on the corners |
+| `extremes_sweep` | Repeated swings to far-left/right and top/bottom extremes | Strongest left/right and up/down field probe |
+| `perimeter_ccw` | Border counter-clockwise, different timing | Edge coverage in the opposite direction |
+| `lissajous_borders` | Full-width/height figure-eight | Smooth continuous coverage through edges *and* center |
+
+Colors and modes are independent — `red:perimeter_cw,red:lissajous_borders` gives two red
+circles on different paths; any of `red, orange, yellow, green, blue, white, magenta,
+cyan, purple` may be reused, 1–8 entries total. Together the default five guarantee every
+cell of a 12×8 screen grid is visited by at least 2 distinct circles (the generator
+verifies this and reports under-visited cells), so a zero-gaze cell in the coverage plot
+means a gap in the student's looking, not a hole in the stimulus.
+
+## Configuration reference
+
+All configuration lives in `.env` (copy `.env.template`). Precedence: real environment
+variables → `stim-generate/.env` (generator only) → repo-root `.env` → built-in defaults.
+Everything below is optional.
+
+**LLM providers** (only the provider selected on the page is used; keys stay local):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `OPENROUTER_API_KEY` | — | OpenRouter key (Kimi vision models; recommended default) |
+| `OPENAI_API_KEY` | — | OpenAI key (ChatGPT vision models) |
+| `ANTHROPIC_API_KEY` | — | Anthropic key (Claude vision models) |
+| `GEMINI_API_KEY` | — | Google key (Gemini vision models) |
+| `OPENROUTER_MODEL` | `moonshotai/kimi-vl-a3b-thinking` | Model override (must be vision-capable) |
+| `OPENAI_MODEL` | `gpt-4o-mini` | Model override |
+| `ANTHROPIC_MODEL` | `claude-3-5-sonnet-latest` | Model override |
+| `GEMINI_MODEL` | `gemini-2.0-flash` | Model override |
+
+**Stimulus generation** (`STIM_*`, read by `stim-generate/generate_stimulus.py`):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `STIM_WIDTH` | `1920` | Video width in px |
+| `STIM_HEIGHT` | `1080` | Video height in px |
+| `STIM_FPS` | `60` | Video frame rate |
+| `STIM_DURATION_S` | `60` | Video duration in seconds |
+| `STIM_SAMPLE_INTERVAL_S` | `0.25` | Ground-truth JSON bin size (fusion interpolates between bins) |
+| `STIM_RADIUS_PX` | `22` | Circle radius; also the on-object hit-test radius in fusion |
+| `STIM_MARGIN_X` | `28` | Horizontal margin circles can reach (px) |
+| `STIM_MARGIN_Y` | `28` | Vertical margin circles can reach (px) |
+| `STIM_CIRCLES` | 5 defaults above | `color:mode` pairs, 1–8 entries |
+| `STIM_OUTPUT_PREFIX` | `visual_field_5circles` | Output file name prefix |
+| `STIM_CRF` | `18` | ffmpeg libx264 quality (lower = better/larger) |
+| `STIM_PRESET` | `medium` | ffmpeg libx264 preset |
+
+**In-app options** (per page, saved with the session): engine choice and frame stride
+(sensitivity), dropout interpolation limit, calibration on/off, screen capture on/off,
+VLM frame interval and confidence threshold on the refine page, fusion radius override and
+re-appearance look-latency window, and "remember key on this laptop". Each guide under
+[Documentation](#documentation) explains its page's controls; defaults are listed in the
+[design & logic documentation](https://mrhunsaker.github.io/Eye_gaze_tracking-/design.html).
+
+**How to run everything:**
+
+```bash
+uv run serve.py                                   # app at http://127.0.0.1:8000
+uv run serve.py --open                            # + open the browser
+uv run serve.py 8500                              # custom port
+uv run --with pygame python stim-generate/generate_stimulus.py   # stimulus + ground truth (needs ffmpeg on PATH)
+```
+
+Without uv: `python3 serve.py`, or any static server (`python3 -m http.server 8000` —
+the latter does not read `.env`, so paste keys into the page).
 
 ## Documentation
 
@@ -151,6 +223,7 @@ Full documentation publishes to GitHub Pages:
 | [Refinement guide](https://mrhunsaker.github.io/Eye_gaze_tracking-/refine.html) | LLM verification, consensus file, blind-spot plot |
 | [Fusion guide](https://mrhunsaker.github.io/Eye_gaze_tracking-/fusion.html) | Ground-truth JSON scoring, vision-LLM setup, re-appearance events |
 | [Methods & accuracy](https://mrhunsaker.github.io/Eye_gaze_tracking-/methods.html) | How gaze estimation works, and how far to trust it |
+| [Design & logic](https://mrhunsaker.github.io/Eye_gaze_tracking-/design.html) | Full pipeline, decision points, parameters, and failure behavior with diagrams |
 | [Data formats](https://mrhunsaker.github.io/Eye_gaze_tracking-/data-formats.html) | Every file schema the app reads and writes |
 | [Privacy & security](https://mrhunsaker.github.io/Eye_gaze_tracking-/privacy.html) | Data flow, key storage, reporting |
 | [FAQ / troubleshooting](https://mrhunsaker.github.io/Eye_gaze_tracking-/faq.html) | Common failures and fixes |

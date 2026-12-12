@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design &amp; logic — Eye Gaze Study</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>if (window.mermaid) mermaid.initialize({ startOnLoad: true, theme: "neutral", flowchart: { htmlLabels: true, curve: "basis" } });</script>
+<style>
+  pre.mermaid{background:#fff;text-align:center;font-size:.85rem}
+  pre.mermaid svg{max-width:100%;height:auto}
+</style>
+</head>
+<body>
+<header class="site"><h1>Eye Gaze Study</h1><p>Design &amp; logic — every decision point, parameter, and data flow, with diagrams</p></header>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html" class=active>Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app &#8599;</a></nav>
+<main>
+
+<div class="card">
+<h2>Why the system is built this way</h2>
+<p>Every design choice below serves one constraint: <b>the student cannot be asked to hold
+still or finish a timed trial.</b> Live trackers (webgazer, real-time MediaPipe demos) fail
+with this population because they require the participant to cooperate with the tracker in
+real time. The inversion here is that nothing is computed during the session:</p>
+<ul>
+<li><b>Record first, analyze later.</b> The only real-time work during a session is two
+media recorders and a video element — things a browser does reliably. Gaze estimation,
+correction, and scoring all run afterward, where they can be re-run, tuned, and audited.</li>
+<li><b>Ground truth instead of screen recording.</b> When the stimulus comes from
+<code>stim-generate/</code>, the exact pixel position of every object at every moment is
+already known (written to JSON at generation time). Fusion binds gaze to those coordinates
+directly — deterministic, offline, no API key, and the screen never needs to be captured.</li>
+<li><b>Two independent measurements, fused into a consensus.</b> The landmark engine
+(MediaPipe) is precise but fails under head movement; the vision LLM is robust to head
+movement but coarse. The refine stage treats them as two raters, confirms where they agree,
+corrects where they disagree, and keeps both readings so every change is auditable.</li>
+<li><b>Everything in the browser, keys in <code>.env</code>.</b> No video ever leaves the
+laptop except downscaled frames explicitly sent to the chosen LLM provider; API keys are
+loaded from a local <code>.env</code> (never committed) and served to the page only through
+a whitelisted same-origin endpoint.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>End-to-end pipeline</h2>
+<p>Four stages, three file artifacts, one shared clock. Solid arrows are data flow; the
+stages run strictly in order and everything after stage 1 is offline and re-runnable.</p>
+<pre class="mermaid">
+flowchart LR
+  subgraph S0["0 · Generate (once, offline)"]
+    GEN["generate_stimulus.py<br>(pygame + ffmpeg)"]
+    VID["stimulus .mp4"]
+    GT["ground-truth JSON<br>positions every 0.25 s"]
+    FR["per-frame CSV"]
+    GEN --> VID
+    GEN --> GT
+    GEN --> FR
+  end
+  subgraph S1["1 · Record (browser, fullscreen)"]
+    REC["webcam recording .webm"]
+    SJ["session.json<br>clock offsets + display geometry"]
+    OPT["optional screen .webm"]
+  end
+  subgraph S2["2 · Analyze (offline)"]
+    GZ["gaze.csv + fixations.csv<br>+ heat map + gap report"]
+  end
+  subgraph S3["3 · Refine (offline, LLM)"]
+    CO["consensus.gaze.csv<br>refine-report.json"]
+    BS["blind-spot plot<br>(frame 1 coverage)"]
+  end
+  subgraph S4["4 · Fuse (offline)"]
+    SC["stimuli scores +<br>gaze-object binding CSV"]
+  end
+  VID --> REC
+  GT --> SC
+  REC --> GZ
+  SJ --> GZ
+  GZ --> CO
+  REC --> CO
+  CO --> BS
+  CO --> SC
+</pre>
+<p class="hint">If the stimulus is an arbitrary video (not from the generator), stage 4
+falls back to a vision-LLM labeling path — see the fusion decision tree below.</p>
+</div>
+
+<div class="card">
+<h2>Coordinate spaces and transforms</h2>
+<p>Three coordinate spaces appear in the data, and the session JSON carries the map between
+them. Getting this right is what makes letterboxed fullscreen playback analyzable.</p>
+<table>
+<tr><th>Space</th><th>Range</th><th>Where it lives</th></tr>
+<tr><td><b>Screen (normalized)</b></td><td>0–1 over the fullscreen stage</td><td>Calibration dots, raw landmark gaze, VLM estimates</td></tr>
+<tr><td><b>Video (normalized)</b></td><td>0–1 over the video frame area</td><td>Gaze CSV (<code>x</code>, <code>y</code>), consensus CSV, fusion scoring</td></tr>
+<tr><td><b>Stimulus pixels</b></td><td><code>width</code> × <code>height</code> px</td><td>Ground-truth JSON circle positions</td></tr>
+</table>
+<pre class="mermaid">
+flowchart LR
+  A["screen (x, y)<br>0..1 of stage"] -- "video: x*dispW + dispX / stageW" --> B["video (vx, vy)<br>0..1 of the played area"]
+  B -- "pixel: vx * width" --> C["stimulus pixels<br>(ground-truth JSON)"]
+  A -- "raw landmark / VLM output" --> A
+</pre>
+<p>The session JSON's <code>display</code> object (<code>stageW, stageH, dispX, dispY,
+dispW, dispH</code>) records where the letterboxed video sat on screen. The forward
+transform (screen → video) is applied during analysis; samples landing on letterbox bars
+(<code>vx</code> or <code>vy</code> outside 0–1) are flagged <code>face = 0</code> /
+not-on-video. The inverse transform maps consensus samples back for the blind-spot plot.
+When <code>display</code> is missing, transforms become identity and the page warns that
+letterboxing could not be corrected.</p>
+</div>
+
+<div class="card">
+<h2>Stage 1 · Recording: flow and decision points</h2>
+<p>One click starts everything. The flow below is <code>app/index.html</code>'s session
+state machine; <b>diamonds are the decision points</b> the app makes on your behalf.</p>
+<pre class="mermaid">
+flowchart TD
+  START(["Start session clicked"]) --> RESET["Reset state:<br>cancel flag, blobs, chunks, downloads"]
+  RESET --> CALFIRST{"Calibrate first?<br>(checkbox)"}
+  CALFIRST -- yes --> CAL["Fullscreen 9-point calibration<br>(returns to selection screen after)"]
+  CAL --> CANCELC{"Cancelled?"}
+  CANCELC -- yes --> ABORT(["Back to setup, nothing saved"])
+  CANCELC -- no --> CAMCHECK
+  CALFIRST -- no --> CAMCHECK{"Webcam + landmark<br>model ready?"}
+  CAMCHECK -- no --> ABORT
+  CAMCHECK -- yes --> FULL["Enter fullscreen<br>(video + camera PiP on one stage)"]
+  FULL --> MEASURE["Measure video display rect<br>(letterbox geometry)"]
+  MEASURE --> STARTR["Start webcam MediaRecorder<br>recStartPerf = performance.now()"]
+  STARTR --> SCRCAP{"Screen capture<br>enabled?"}
+  SCRCAP -- yes --> STARTS["Start screen recorder<br>screenStartPerf = performance.now()"]
+  SCRCAP -- no --> PLAYV
+  STARTS --> PLAYV["Start stimulus video<br>videoStartPerf = performance.now()"]
+  PLAYV --> LIVE["Record until video ends<br>(or Stop pressed)"]
+  LIVE --> STOP["Stop recorders, exit fullscreen"]
+  STOP --> SAVE["Write session.json:<br>offsetVideoStartAfterRecMs,<br>offsetScreenStartAfterRecMs, display, calibration"]
+  SAVE --> DL(["Offer .webm + .session.json downloads"])
+</pre>
+<h3>The shared clock</h3>
+<p>All three start moments are taken from the same <code>performance.now()</code> timeline,
+so the offsets in <code>session.json</code> are exact to the millisecond:</p>
+<pre class="mermaid">
+sequenceDiagram
+  participant U as Operator
+  participant A as App (shared clock)
+  participant W as Webcam recorder
+  participant V as Stimulus video
+  U->>A: Start session
+  A->>W: recorder.start()
+  A->>A: recStartPerf = now()
+  A->>V: play() in fullscreen
+  A->>A: videoStartPerf = now()
+  Note over A: offsetVideoStartAfterRecMs =<br>videoStartPerf − recStartPerf
+  V-->>U: stimulus plays (student watches)
+  V-->>A: ended
+  A->>W: stop()
+  A-->>U: .webm + .session.json
+</pre>
+<p><b>Conversion between timelines:</b> <code>stimulus time = recording time − offset</code>.
+Every later stage reads this one number from <code>session.json</code>; nothing else about
+timing needs to be remembered.</p>
+</div>
+
+<div class="card">
+<h2>Stage 2 · Analysis: engine selection and per-frame logic</h2>
+<p>The analyzer replays the webcam recording frame by frame (stride 1 = maximum
+sensitivity) and turns each frame into a gaze sample:</p>
+<pre class="mermaid">
+flowchart TD
+  LOAD["Load webcam .webm + session.json"] --> ENGINE{"Engine"}
+  ENGINE -- "landmarks" --> MP["MediaPipe Face Landmarker<br>478 landmarks incl. irises"]
+  ENGINE -- "vision LLM" --> VLM["Sample frames → provider<br>attention state + 3×3 zone"]
+  MP --> FACE{"Face landmarks<br>found?"}
+  FACE -- no --> DROP["Dropout<br>(face = 0)"]
+  DROP --> INTERP{"Gap to next<br>face sample<br>≤ 500 ms?"}
+  INTERP -- yes --> FILL["Linearly interpolate<br>across the gap"]
+  INTERP -- no --> KEEPLOST["Keep as missing"]
+  FACE -- yes --> FEAT["6-feature vector:<br>4 iris offsets + head yaw/pitch"]
+  FEAT --> FIT{"Calibration fit<br>available (≥ 7 points)?"}
+  FIT -- yes --> AFFINE["Affine map:<br>x,y = A · [1, exR, eyR, exL, eyL, yaw, pitch]"]
+  FIT -- no --> FALL["Uncalibrated fallback:<br>iris-offset approximation<br>(flagged in output)"]
+  AFFINE --> OUT
+  FALL --> OUT
+  FILL --> OUT
+  VLM --> OUT["gaze.csv (screen coords)<br>→ remap to video coords"]
+  OUT --> PLOTS["Gaze-over-time plot · fixation detection ·<br>cumulative heat map · 12×8 visual-field gap report"]
+</pre>
+<h3>Why head pose is an input, not noise</h3>
+<p>The calibration fit is affine over a feature vector that includes head yaw and pitch, so
+a student who turns their head shifts the <i>inputs</i> rather than corrupting the mapping.
+Calibration quality is reported as the mean residual as a fraction of screen size:
+roughly ≤ 5% is good, &gt; 10% is coarse. With fewer than 7 usable calibration points the
+app refuses to fit (an under-determined least-squares system) and falls back to the
+approximate iris-offset mapping, clearly flagged as uncalibrated.</p>
+<h3>Fixation detection</h3>
+<p>A velocity-threshold dispersion rule: consecutive samples moving slower than 0.12
+screen-widths/s for at least 120 ms form a fixation. Deliberately simple and tunable —
+lower the threshold and raise the minimum duration for calm adults; the reverse for
+children.</p>
+</div>
+
+<div class="card">
+<h2>Stage 3 · Refine &amp; consensus: the full decision logic</h2>
+<p>This is the most intricate stage, so it is given end to end. The vision LLM acts as an
+<b>independent second rater</b> on the same recording. Its estimates are first validated
+(no coordinate, no anchor), then compared against the landmark track, then fused.</p>
+<pre class="mermaid">
+flowchart TD
+  IN["Load webcam .webm + session.json + gaze.csv"] --> SAMPLE["Sample frames every N ms<br>(default 500 ms, auto-raised so ≤ 300 calls)"]
+  SAMPLE --> CALL["Vision LLM per frame:<br>pupils vs eye corners + nose/head orientation"]
+  CALL --> PARSE{"parseEstimate validation"}
+  PARSE -- "no face" --> NF["no_face (no anchor)"]
+  PARSE -- "eyes closed" --> EC["eyes_closed (no anchor)"]
+  PARSE -- "looking away" --> AW["away (no anchor)"]
+  PARSE -- "on_screen claimed" --> VALID{"Coordinates present,<br>non-empty, numeric?"}
+  VALID -- "no (null / empty / text)" --> AW2["Reclassified as away —<br>never becomes 0,0"]
+  VALID -- yes --> CLAMP["Clamp to 0..1<br>keep confidence + quality"]
+  CLAMP --> USABLE{"quality ≠ unusable and<br>confidence ≥ min threshold?"}
+  USABLE -- no --> NF
+  USABLE -- yes --> ANCHORS["Anchor candidate at time t"]
+  ANCHORS --> NEAR{"Landmark sample within<br>±window of t?"}
+  NEAR -- no --> A0["Anchor with zero offset<br>(treated as agreement)"]
+  NEAR -- yes --> DIST{"Distance to landmark<br>≤ 12% of screen?"}
+  DIST -- yes --> AGREE["Agreement anchor<br>(offset ≈ 0)"]
+  DIST -- no --> DIS["Disagreement anchor:<br>offset = VLM − landmark"]
+  AGREE --> FIELD
+  DIS --> FIELD["Build correction field:<br>anchors blended over ±1.2 s,<br>weighted by confidence"]
+  SUB["Per gaze sample"] --> FAC{"face = 1?"}
+  FAC -- no --> GAPW{"Usable VLM estimate within<br>600 ms (before or after)?"}
+  GAPW -- yes --> VLMFILL["Re-fill from VLM<br>(interpolated between estimates)"]
+  GAPW -- no --> DROPPED["Stays dropped"]
+  FAC -- yes --> W{"Correction weight<br>at t &gt; 0.05?"}
+  W -- yes --> CORR["Apply offset × weight,<br>clamp to screen, mark 'corrected'"]
+  W -- no --> UNTOUCH["Keep landmark coordinates,<br>mark 'landmark'"]
+  VLMFILL --> OUTS
+  DROPPED --> OUTS
+  CORR --> OUTS
+  UNTOUCH --> OUTS
+  OUTS["Consensus samples<br>(x, y kept next to x0, y0)"] --> R1["consensus.gaze.csv"]
+  OUTS --> R2["refine-report.json<br>(stats + every anchor)"]
+  OUTS --> R3["Blind-spot plot:<br>all points on video frame 1,<br>12×8 grid, empty cells = gaps"]
+  OUTS --> R4["Score vs stim-generate circles"]
+</pre>
+<h3>The two ratings, in one table</h3>
+<table>
+<tr><th></th><th>Landmark engine (stage 2)</th><th>Vision LLM (stage 3)</th></tr>
+<tr><td>Signal</td><td>Iris landmarks vs eye corners + head pose</td><td>Whole-frame appearance: pupils, eyelids, nose, head orientation</td></tr>
+<tr><td>Strength</td><td>Precise, calibrated, per-frame</td><td>Robust to head movement, handles partial occlusion</td></tr>
+<tr><td>Weakness</td><td>Dropouts and drift under head movement</td><td>Coarse (a few % of screen), sampled every ~0.5 s, needs API key</td></tr>
+<tr><td>Role in consensus</td><td>Base signal at full rate</td><td>Anchor provider: confirms, corrects, fills</td></tr>
+</table>
+<p><b>What "consensus" means:</b> the output keeps both readings (<code>x, y</code> and
+<code>xOriginal, yOriginal</code>) plus a <code>source</code> label per sample
+(<code>landmark</code> / <code>corrected</code> / <code>vlm</code> / <code>dropped</code>)
+and the correction <code>confidence</code>. Nothing is overwritten silently; the report
+JSON lists every anchor with its agreement flag, so a disagreement can always be traced.</p>
+</div>
+
+<div class="card">
+<h2>Blind-spot coverage logic</h2>
+<p>All consensus points that fall inside the video area are binned into a fixed
+12 × 8 grid over the video frame. A cell with zero points means the student
+<b>never</b> looked there across the whole session — a candidate visual-field gap
+(a scotoma) rather than a hole in the stimulus, because the stim-generate trajectories
+guarantee every cell is stimulated by at least 2 distinct circles.</p>
+<pre class="mermaid">
+flowchart TD
+  P["Consensus samples<br>(video coords, face = 1)"] --> BIN["Bin into 12 × 8 grid<br>col = floor(x × 12) clamped to 0..11<br>row = floor(y × 8) clamped to 0..7"]
+  BIN --> EMPTY{"Any cell with<br>0 visits?"}
+  EMPTY -- yes --> GAP["Report cells as candidate<br>blind spots (with % bounds)"]
+  EMPTY -- no --> CLEAN["Full-field coverage"]
+  GAP --> PLOT["Plot all points on frame 1<br>blue = session start → red = end<br>+ grid overlay, export PNG"]
+  CLEAN --> PLOT
+</pre>
+<p class="hint">Interpret with the stimulus in mind: a cell is only a true gap if the
+stimulus actually visited it (the generator's coverage report tells you it did) and the
+gaze pipeline had valid samples there (check the valid-sample percentage before
+concluding).</p>
+</div>
+
+<div class="card">
+<h2>Stage 4 · Fusion: decision tree</h2>
+<p>Fusion answers "what was on screen at the moment of each gaze sample, and did the student
+look at it?" There are two paths, chosen by one question: <b>is there a ground-truth JSON
+from stim-generate?</b></p>
+<pre class="mermaid">
+flowchart TD
+  IN["Load gaze CSV<br>(video coords + video time)"] --> GT{"stim-generate<br>JSON loaded?"}
+  GT -- yes --> DET["Deterministic ground-truth path<br>(no API key, no LLM)"]
+  GT -- no --> LLM["Vision-LLM path<br>(arbitrary videos)"]
+  DET --> INTERP["For each gaze sample at time t:<br>linearly interpolate every circle's<br>position between the 0.25 s JSON bins"]
+  INTERP --> MATCH{"Pixel distance to circle center<br>≤ circle_radius_px?"}
+  MATCH -- "within radius" --> ON["onObject = that circle<br>(binding CSV row)"]
+  MATCH -- outside --> NEAR["Record nearest circle + distance<br>(onObject empty)"]
+  ON --> SCORE["Per object: % gaze on object,<br>samples, seen, first-look latency,<br>tracked (moving-object follow)"]
+  NEAR --> SCORE
+  LLM --> FRAMES["Sample ≤ 60 frames across the video"]
+  FRAMES --> LABEL["LLM labels visible objects,<br>positions, occlusion per frame"]
+  LABEL --> TIMELINE["Build object timeline:<br>visibility intervals + re-appearances"]
+  TIMELINE --> SCORE2["Score gaze per interval:<br>seen, tracked, look latency,<br>re-selection after a break"]
+  SCORE --> OUT["stimuli CSV + fusion JSON + binding CSV"]
+  SCORE2 --> OUT
+</pre>
+<h3>Why interpolation, not nearest bin</h3>
+<p>The JSON is written every 0.25 s, but gaze samples arrive at the recording's frame rate.
+For each gaze sample the object position is <b>linearly interpolated between the two
+surrounding JSON bins</b>, so tracking accuracy of fast-moving objects is limited by the
+gaze sampling rate, not the JSON bin size. A sample counts as "on object" when its pixel
+distance to the interpolated center is within <code>circle_radius_px</code> (auto-derived
+from the JSON, overridable in the UI).</p>
+<h3>Re-appearance scoring (LLM path only)</h3>
+<p>When an object disappears and later re-appears after a gap, the timeline records the
+onset; scoring then asks whether the student's first look after the onset landed on the
+<i>same</i> object (re-selection memory) and how long that look took (latency, default
+window 5 s). This is the "did they select the same one out of a set" question.</p>
+</div>
+
+<div class="card">
+<h2>Stimulus generator: logic and trajectory modes</h2>
+<p><code>stim-generate/generate_stimulus.py</code> renders the stimulus and its ground truth
+in one deterministic pass — the JSON is computed from the same trajectory functions the
+renderer uses, so video and data can never drift apart.</p>
+<pre class="mermaid">
+flowchart TD
+  ENV["Load config:<br>environment variables win, then stim-generate/.env,<br>then repo-root .env, then built-in defaults"] --> CIRCLES{"STIM_CIRCLES valid?<br>1–8 entries, known color + mode"}
+  CIRCLES -- no --> EXIT["Exit with the valid options listed"]
+  CIRCLES -- yes --> RENDER["For each of FPS × duration frames:<br>compute each circle's position from its<br>trajectory, clamp to margins, draw"]
+  RENDER --> FF["Pipe raw RGB frames to ffmpeg<br>(libx264, CRF + preset from .env)"]
+  RENDER --> CSVW["Per-frame CSV:<br>exact position of every circle"]
+  FF --> RC{"ffmpeg exit 0?"}
+  RC -- no --> FAIL["Raise with ffmpeg's exit code"]
+  RC -- yes --> JSONW["Write ground-truth JSON:<br>position at every SAMPLE_INTERVAL_S step"]
+  JSONW --> VERIFY["Coverage check:<br>12 × 8 grid over the frame,<br>count distinct circles per cell"]
+  VERIFY --> REPORT{"Every cell visited<br>by ≥ 2 circles?"}
+  REPORT -- yes --> OK["Print OK"]
+  REPORT -- no --> WARN["List under-visited cells<br>so you can adjust circles/margins"]
+</pre>
+<h3>Trajectory modes (<code>color:mode</code> pairs)</h3>
+<p>Each entry in <code>STIM_CIRCLES</code> is <code>color:mode</code> — a circle of that
+color following that path. The five modes and what each is for:</p>
+<table>
+<tr><th>Mode</th><th>Motion</th><th>Role in field coverage</th></tr>
+<tr><td><code>perimeter_cw</code></td><td>Traces the outer border clockwise (top → right → bottom → left, through all 4 corners), blended with a center-directed wobble</td><td>Edge and corner coverage; clockwise sweep</td></tr>
+<tr><td><code>corners_and_edges</code></td><td>Hops corner to corner (TL → TR → BR → BL → repeat) with a smooth eased glide and a brief dwell at each corner</td><td>Concentrates samples exactly on the 4 corners</td></tr>
+<tr><td><code>extremes_sweep</code></td><td>Swings between far-left/far-right and top/bottom extremes, mixed with a slower diagonal sweep</td><td>Strongest left/right and up/down probe — where field deficits most often show</td></tr>
+<tr><td><code>perimeter_ccw</code></td><td>Same border-following as <code>perimeter_cw</code> but counter-clockwise, different timing and wobble</td><td>Edge coverage in the opposite direction (checks direction asymmetry)</td></tr>
+<tr><td><code>lissajous_borders</code></td><td>Figure-eight (Lissajous) curve at full width/height amplitude</td><td>Smooth continuous coverage through edges <i>and</i> center</td></tr>
+</table>
+<p><b>Design guarantee:</b> the default five together ensure every cell of the 12 × 8 grid
+is visited by at least 2 distinct circles, so a zero-gaze cell in the coverage plot means a
+gap in the student's looking, not a hole in the stimulus. Colors and modes are independent —
+<code>red:perimeter_cw,red:lissajous_borders</code> gives two red circles on different paths;
+any palette color may be reused. Misspell a color or mode and the generator exits
+immediately listing the valid options.</p>
+</div>
+
+<div class="card">
+<h2>Parameter reference (defaults and where to change them)</h2>
+<table>
+<tr><th>Parameter</th><th>Default</th><th>Meaning</th><th>Set via</th></tr>
+<tr><td>JSON sample interval</td><td>0.25 s</td><td>Ground-truth position bin</td><td><code>STIM_SAMPLE_INTERVAL_S</code></td></tr>
+<tr><td>Landmark dropout interpolation</td><td>≤ 500 ms</td><td>Max gap bridged linearly</td><td>analyzer UI</td></tr>
+<tr><td>VLM frame interval</td><td>500 ms</td><td>Refine sampling (auto-raised to cap 300 calls)</td><td>refine UI</td></tr>
+<tr><td>Agreement radius</td><td>12% of screen</td><td>LLM vs landmark agreement test</td><td>fixed (report shows the rate)</td></tr>
+<tr><td>Correction blend window</td><td>±1.2 s</td><td>How far an anchor's influence reaches</td><td>fixed</td></tr>
+<tr><td>Gap re-fill window</td><td>600 ms</td><td>Max distance to a usable VLM estimate for re-filling a dropout</td><td>fixed</td></tr>
+<tr><td>VLM confidence threshold</td><td>0.5</td><td>Minimum confidence to act on an estimate</td><td>refine UI</td></tr>
+<tr><td>Fixation velocity threshold</td><td>0.12 screen-widths/s</td><td>Slower than this = potential fixation</td><td>analyzer UI</td></tr>
+<tr><td>Fixation minimum duration</td><td>120 ms</td><td>Shorter clusters are not fixations</td><td>analyzer UI</td></tr>
+<tr><td>Coverage grid</td><td>12 × 8</td><td>Blind-spot binning resolution</td><td>fixed</td></tr>
+<tr><td>Re-appearance look window</td><td>5 s</td><td>Max latency counted as a re-selection</td><td>fusion UI</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>Fallbacks and failure behavior</h2>
+<table>
+<tr><th>If…</th><th>Then…</th></tr>
+<tr><td>Calibration has &lt; 7 usable points</td><td>No affine fit; uncalibrated iris-offset fallback, flagged in outputs</td></tr>
+<tr><td>Session JSON has no <code>display</code> geometry</td><td>Screen↔video transforms become identity; pages warn that letterboxing could not be corrected</td></tr>
+<tr><td>VLM returns no usable on-screen estimates</td><td>Refinement aborts with a clear message; original gaze data is untouched</td></tr>
+<tr><td>VLM claims on-screen but gives null/empty coordinates</td><td>Estimate reclassified as <i>away</i>; never enters anchors or fills (prevents 0,0 corner artifacts)</td></tr>
+<tr><td>A anchor disagrees with the landmark track</td><td>Becomes a confidence-weighted correction, logged in the report for audit</td></tr>
+<tr><td>Gaze CSV lacks <code>tRecMs</code></td><td>Treated as already video-relative; offset applied as 0</td></tr>
+<tr><td>ffmpeg fails or is missing during generation</td><td>Generator raises immediately with the exit code; JSON/CSV are only written after a successful encode</td></tr>
+<tr><td>API key missing/invalid</td><td>Per-frame errors are counted; page reports how many frames succeeded and stops if none did</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>About the diagrams</h2>
+<p>Diagrams are rendered with <a href="https://mermaid.js.org">Mermaid</a> from a CDN, so
+they need internet on first view; with no connection the diagram source is shown as text
+instead (it remains readable). All logic described here matches the shipped code — if this
+page and the code ever disagree, please open an issue.</p>
+</div>
+
+</main>
+<footer class="site">Eye Gaze Study · Apache-2.0 · <a href="https://github.com/mrhunsaker/Eye_gaze_tracking">source on GitHub</a> · app runs entirely in your browser</footer>
+</body>
+</html>
