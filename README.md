@@ -54,6 +54,10 @@ beyond a static file host.
 - **Privacy-first** — webcam video and all gaze processing never leave the laptop; only
   downscaled stimulus frames go to the LLM provider, and only when you run fusion with your
   own API key.
+- **Screen-reader friendly** — every diagram in the docs has an accessible name and a full
+  text description (`accTitle`/`accDescr` + `aria-label`), all plots and canvases in the app
+  carry `role="img"` descriptions, status lines are live regions, and every control has a
+  visible text label.
 
 ## Quick start
 

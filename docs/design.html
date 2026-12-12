@@ -46,7 +46,12 @@ a whitelisted same-origin endpoint.</li>
 <h2>End-to-end pipeline</h2>
 <p>Four stages, three file artifacts, one shared clock. Solid arrows are data flow; the
 stages run strictly in order and everything after stage 1 is offline and re-runnable.</p>
-<pre class="mermaid">
+<pre class="mermaid" role="img" aria-label="Diagram: End-to-end pipeline">
+---
+accTitle: End-to-end pipeline
+accDescr: Flowchart of the four analysis stages. The stimulus generator produces a video plus a ground-truth JSON of object positions and a per-frame CSV. A recording session produces a webcam video and a session JSON with clock offsets. Offline analysis turns the recording into gaze and fixation CSVs with plots. LLM refinement merges the original and corrected tracks into a consensus file and a blind-spot plot. Fusion scores gaze against object positions.
+---
+
 flowchart LR
   subgraph S0["0 · Generate (once, offline)"]
     GEN["generate_stimulus.py<br>(pygame + ffmpeg)"]
@@ -95,7 +100,12 @@ them. Getting this right is what makes letterboxed fullscreen playback analyzabl
 <tr><td><b>Video (normalized)</b></td><td>0–1 over the video frame area</td><td>Gaze CSV (<code>x</code>, <code>y</code>), consensus CSV, fusion scoring</td></tr>
 <tr><td><b>Stimulus pixels</b></td><td><code>width</code> × <code>height</code> px</td><td>Ground-truth JSON circle positions</td></tr>
 </table>
-<pre class="mermaid">
+<pre class="mermaid" role="img" aria-label="Diagram: Coordinate spaces and transforms">
+---
+accTitle: Coordinate spaces and transforms
+accDescr: Flowchart showing the three coordinate spaces and the transforms between them. Normalized screen coordinates map to normalized video coordinates using the display rectangle recorded in the session JSON, and video coordinates map to stimulus pixel coordinates using the video width and height. The raw landmark and vision-model output lives in screen coordinates.
+---
+
 flowchart LR
   A["screen (x, y)<br>0..1 of stage"] -- "video: x*dispW + dispX / stageW" --> B["video (vx, vy)<br>0..1 of the played area"]
   B -- "pixel: vx * width" --> C["stimulus pixels<br>(ground-truth JSON)"]
@@ -114,7 +124,12 @@ letterboxing could not be corrected.</p>
 <h2>Stage 1 · Recording: flow and decision points</h2>
 <p>One click starts everything. The flow below is <code>app/index.html</code>'s session
 state machine; <b>diamonds are the decision points</b> the app makes on your behalf.</p>
-<pre class="mermaid">
+<pre class="mermaid" role="img" aria-label="Diagram: Recording session flow and decision points">
+---
+accTitle: Recording session flow and decision points
+accDescr: Flowchart of a recording session. Starting a session optionally runs a fullscreen nine-point calibration first and returns to the selection screen. The webcam and landmark model are checked, the app enters fullscreen, measures the letterbox geometry, starts the webcam recorder, optionally starts a screen recorder, starts the stimulus video, records until the video ends or the operator stops, then writes the session JSON and offers file downloads. Any cancellation aborts without saving.
+---
+
 flowchart TD
   START(["Start session clicked"]) --> RESET["Reset state:<br>cancel flag, blobs, chunks, downloads"]
   RESET --> CALFIRST{"Calibrate first?<br>(checkbox)"}
@@ -139,7 +154,12 @@ flowchart TD
 <h3>The shared clock</h3>
 <p>All three start moments are taken from the same <code>performance.now()</code> timeline,
 so the offsets in <code>session.json</code> are exact to the millisecond:</p>
-<pre class="mermaid">
+<pre class="mermaid" role="img" aria-label="Diagram: The shared clock">
+---
+accTitle: The shared clock
+accDescr: Sequence diagram of synchronized capture. The operator starts a session; the app starts the webcam recorder and the stimulus video on one shared clock and stores the offset between the two start times; the student watches; the recording stops when the video ends and a webcam file plus a session JSON are produced.
+---
+
 sequenceDiagram
   participant U as Operator
   participant A as App (shared clock)
@@ -165,7 +185,12 @@ timing needs to be remembered.</p>
 <h2>Stage 2 · Analysis: engine selection and per-frame logic</h2>
 <p>The analyzer replays the webcam recording frame by frame (stride 1 = maximum
 sensitivity) and turns each frame into a gaze sample:</p>
-<pre class="mermaid">
+<pre class="mermaid" role="img" aria-label="Diagram: Analysis engine selection and per-frame logic">
+---
+accTitle: Analysis engine selection and per-frame logic
+accDescr: Flowchart of offline gaze analysis. Frames go to either the landmark engine or the vision LLM engine. Landmark frames with no face become dropouts that are linearly interpolated when the gap is at most 500 milliseconds. Frames with a face become a six-feature vector of iris offsets and head pose mapped through the calibration affine fit, or an uncalibrated fallback when fewer than seven calibration points exist. Output is a gaze CSV remapped to video coordinates, then plots, fixation detection, a cumulative heat map, and a visual-field gap report.
+---
+
 flowchart TD
   LOAD["Load webcam .webm + session.json"] --> ENGINE{"Engine"}
   ENGINE -- "landmarks" --> MP["MediaPipe Face Landmarker<br>478 landmarks incl. irises"]
@@ -204,7 +229,12 @@ children.</p>
 <p>This is the most intricate stage, so it is given end to end. The vision LLM acts as an
 <b>independent second rater</b> on the same recording. Its estimates are first validated
 (no coordinate, no anchor), then compared against the landmark track, then fused.</p>
-<pre class="mermaid">
+<pre class="mermaid" role="img" aria-label="Diagram: Refine and consensus decision logic">
+---
+accTitle: Refine and consensus decision logic
+accDescr: Flowchart of LLM refinement and consensus. Sampled frames are sent to the vision model and each estimate is validated. Estimates without a face, with closed eyes, looking away, or with missing or non-numeric coordinates produce no anchor. Valid on-screen estimates are compared to the landmark track at the same time. Agreement within twelve percent of screen confirms the track. Disagreement becomes a confidence-weighted correction anchor blended over plus or minus 1.2 seconds. Per gaze sample, dropouts within 600 milliseconds of a usable estimate are refilled from the model, and face samples receive the weighted correction. Outputs are the consensus CSV, the refine report JSON, the blind-spot plot, and the circle comparison.
+---
+
 flowchart TD
   IN["Load webcam .webm + session.json + gaze.csv"] --> SAMPLE["Sample frames every N ms<br>(default 500 ms, auto-raised so ≤ 300 calls)"]
   SAMPLE --> CALL["Vision LLM per frame:<br>pupils vs eye corners + nose/head orientation"]
@@ -263,7 +293,12 @@ JSON lists every anchor with its agreement flag, so a disagreement can always be
 <b>never</b> looked there across the whole session — a candidate visual-field gap
 (a scotoma) rather than a hole in the stimulus, because the stim-generate trajectories
 guarantee every cell is stimulated by at least 2 distinct circles.</p>
-<pre class="mermaid">
+<pre class="mermaid" role="img" aria-label="Diagram: Blind-spot coverage logic">
+---
+accTitle: Blind-spot coverage logic
+accDescr: Flowchart showing consensus gaze points in video coordinates binned into a twelve by eight grid. Cells with zero visits are reported as candidate blind spots with their percentage bounds, and all points are plotted on the first video frame, colored from blue at session start to red at the end, with an optional grid overlay and PNG export.
+---
+
 flowchart TD
   P["Consensus samples<br>(video coords, face = 1)"] --> BIN["Bin into 12 × 8 grid<br>col = floor(x × 12) clamped to 0..11<br>row = floor(y × 8) clamped to 0..7"]
   BIN --> EMPTY{"Any cell with<br>0 visits?"}
@@ -283,7 +318,12 @@ concluding).</p>
 <p>Fusion answers "what was on screen at the moment of each gaze sample, and did the student
 look at it?" There are two paths, chosen by one question: <b>is there a ground-truth JSON
 from stim-generate?</b></p>
-<pre class="mermaid">
+<pre class="mermaid" role="img" aria-label="Diagram: Fusion decision tree">
+---
+accTitle: Fusion decision tree
+accDescr: Flowchart of stimulus fusion. When a generator ground-truth JSON is loaded, the deterministic path linearly interpolates every circle position to each gaze sample time, marks samples within the circle radius as on-object, and scores percentage of gaze, seen, first-look latency, and tracking per object. Without a JSON, the vision-LLM path labels sampled frames, builds object visibility intervals and re-appearances, and scores gaze per interval including re-selection after a break.
+---
+
 flowchart TD
   IN["Load gaze CSV<br>(video coords + video time)"] --> GT{"stim-generate<br>JSON loaded?"}
   GT -- yes --> DET["Deterministic ground-truth path<br>(no API key, no LLM)"]
@@ -320,7 +360,12 @@ window 5 s). This is the "did they select the same one out of a set" question.</
 <p><code>stim-generate/generate_stimulus.py</code> renders the stimulus and its ground truth
 in one deterministic pass — the JSON is computed from the same trajectory functions the
 renderer uses, so video and data can never drift apart.</p>
-<pre class="mermaid">
+<pre class="mermaid" role="img" aria-label="Diagram: Stimulus generator logic">
+---
+accTitle: Stimulus generator logic
+accDescr: Flowchart of the stimulus generator. Configuration is read from environment variables, then a local env file, then built-in defaults. The circle list is validated with one to eight color and mode entries. Each frame's circle positions come from the trajectory functions and are clamped to the margins. Frames are piped to ffmpeg while a per-frame CSV is written. After a successful encode the ground-truth JSON is written and a twelve by eight coverage check reports any cells visited by fewer than two distinct circles.
+---
+
 flowchart TD
   ENV["Load config:<br>environment variables win, then stim-generate/.env,<br>then repo-root .env, then built-in defaults"] --> CIRCLES{"STIM_CIRCLES valid?<br>1–8 entries, known color + mode"}
   CIRCLES -- no --> EXIT["Exit with the valid options listed"]
@@ -391,8 +436,12 @@ immediately listing the valid options.</p>
 <h2>About the diagrams</h2>
 <p>Diagrams are rendered with <a href="https://mermaid.js.org">Mermaid</a> from a CDN, so
 they need internet on first view; with no connection the diagram source is shown as text
-instead (it remains readable). All logic described here matches the shipped code — if this
-page and the code ever disagree, please open an issue.</p>
+instead (it remains readable). Every diagram carries an accessible name and a full text
+description (Mermaid <code>accTitle</code>/<code>accDescr</code>, exposed as SVG title and
+desc, plus <code>role="img"</code> with an <code>aria-label</code> on the container), so
+screen readers announce each diagram as an image with a complete description rather than
+raw diagram code. All logic described here matches the shipped code — if this page and the
+code ever disagree, please open an issue.</p>
 </div>
 
 </main>
