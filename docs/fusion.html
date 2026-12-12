@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>Score gaze against what was on screen — from the generator's ground truth, or a vision LLM</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="fusion.html" class=active>Fusion</a><a href="methods.html">Methods</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html" class=active>Fusion</a><a href="methods.html">Methods</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
 <main>
 
 <div class="card">
@@ -31,7 +31,7 @@ deterministic:</p>
 <h3>Inputs</h3>
 <ul>
 <li><b>Stimulus video</b> — the original file, or better, the captured <code>.stimulus.webm</code> (exactly what the student saw).</li>
-<li><b>Gaze CSV</b> — exported from the analysis page; must contain <code>tVideoMs, x, y</code> (the export includes them).</li>
+<li><b>Gaze CSV</b> — ideally the <code>consensus.gaze.csv</code> from the refine page (LLM-verified), otherwise the raw export from the analysis page; must contain <code>tVideoMs, x, y</code> (both exports include them).</li>
 <li><b>Cached stimulus timeline</b> (optional) — a previous run's frame analyses, so you can re-score without API calls.</li>
 </ul>
 <h3>Provider setup</h3>

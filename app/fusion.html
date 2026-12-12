@@ -14,13 +14,14 @@
 <nav class="tabs">
   <a href="index.html">1 · Record</a>
   <a href="analyze.html">2 · Analyze gaze</a>
-  <a href="fusion.html" class="active">3 · Stimulus fusion</a>
+  <a href="refine.html">3 · Refine (LLM)</a>
+  <a href="fusion.html" class="active">4 · Stimulus fusion</a>
 </nav>
 
 <main>
   <section class="card">
     <h2>1 · Inputs</h2>
-    <p class="hint">Load the gaze CSV exported from the analysis page (step 2). For ground-truth scoring also load the <code>stim-generate</code> JSON produced with the stimulus video. The stimulus video itself is only needed for the vision-LLM path, and a cached timeline can replace re-calling the LLM.</p>
+    <p class="hint">Load a gaze CSV — ideally the <code>consensus.gaze.csv</code> from the refine page (step 3), otherwise the raw export from analysis (step 2). For ground-truth scoring also load the <code>stim-generate</code> JSON produced with the stimulus video. The stimulus video itself is only needed for the vision-LLM path, and a cached timeline can replace re-calling the LLM.</p>
     <div class="row">
       <label class="field">Gaze CSV
         <input type="file" id="gazeFile" accept=".csv,text/csv">

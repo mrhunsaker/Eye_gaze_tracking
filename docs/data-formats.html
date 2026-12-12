@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>Every file the app reads and writes</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="data-formats.html" class=active>Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="data-formats.html" class=active>Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a class="app" href="app/index.html">Launch app ↗</a></nav>
 <main>
 
 <div class="card">
@@ -42,6 +42,22 @@
 <h2><code>&lt;label&gt;.fixations.csv</code></h2>
 <p><code>startRecMs, endRecMs, startVideoMs, endVideoMs, x, y, durMs</code> — one row per
 fixation with its mean position and duration.</p>
+</div>
+<div class="card">
+<h2><code>consensus.gaze.csv</code> / <code>refine-report.json</code> (written by the refine page)</h2>
+<p>The consensus CSV binds each sample to the video timeline in the same coordinate space
+as the analyzer export, but keeps the original coordinates for audit:</p>
+<table>
+<tr><th>Column</th><th>Meaning</th></tr>
+<tr><td><code>tRecMs</code>, <code>tVideoMs</code></td><td>Time in the webcam recording / stimulus.</td></tr>
+<tr><td><code>x</code>, <code>y</code></td><td>Consensus gaze in video-frame coordinates (empty if the point fell on a letterbox bar).</td></tr>
+<tr><td><code>xOriginal</code>, <code>yOriginal</code></td><td>The pre-refinement landmark position at the same sample.</td></tr>
+<tr><td><code>face</code></td><td>1 if a usable gaze position exists (landmark, corrected, or VLM-filled).</td></tr>
+<tr><td><code>source</code></td><td><code>landmark</code> (untouched), <code>corrected</code> (LLM correction field applied), <code>vlm</code> (dropout re-filled from the vision model), or <code>dropped</code>.</td></tr>
+<tr><td><code>confidence</code></td><td>Blend weight of the applied correction (0–1); empty for untouched samples.</td></tr>
+</table>
+<p>The refine report JSON adds the summary stats (agreement %, correction counts, mean/max
+shift), every VLM anchor with its offset and agreement flag, and the full per-sample list.</p>
 </div>
 <div class="card">
 <h2><code>stim-generate</code> ground-truth JSON (read by fusion)</h2>

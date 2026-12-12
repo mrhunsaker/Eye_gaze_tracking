@@ -32,6 +32,12 @@ beyond a static file host.
     interpolated. Frame stride 1 = maximum sensitivity.
   - *Vision LLM (head-robust)* — sampled webcam frames are classified into attention states
     (on-screen / away / eyes closed) and a 9-region screen zone. No calibration needed.
+- **LLM verification & consensus pass** — a vision LLM re-reads the webcam recording
+  (pupils relative to eye corners + nose/head orientation) to verify the landmark track and
+  correct it where head movement disrupted MediaPipe: disagreement anchors become a smooth
+  correction field, gaps are re-filled, and the original + refined tracks are merged into a
+  consensus gaze file. All consensus points are then plotted on video frame 1 (empty grid
+  cells = candidate blind spots) and scored against the stim-generate circle positions.
 - **Gaze analytics** — gaze-over-time plot with fixation detection, per-session stats,
   cumulative heat map across sessions, and a visual-field-gap report (screen regions
   receiving <2% of gaze).
@@ -91,7 +97,10 @@ docs at the site root.
    captured `.stimulus.webm`.
 4. **Analyze** — load the files, pick an engine, run. Export gaze/fixation CSVs and the
    heat map.
-5. **Fuse** — load a gaze CSV, then either:
+5. **Refine (optional, recommended)** — load the webcam `.webm`, session JSON, and gaze
+   CSV; the vision LLM verifies/corrects the track and builds a **consensus gaze CSV**, the
+   frame-1 blind-spot plot, and the circle comparison.
+6. **Fuse** — load a gaze CSV (consensus preferred), then either:
    - **Ground truth:** load the `stim-generate` JSON and click **Score with ground truth**
      — no API key needed; or
    - **Vision LLM:** load the stimulus video, pick a provider, paste an API key, run.
@@ -126,6 +135,7 @@ Full documentation publishes to GitHub Pages:
 | [Quick start](https://mrhunsaker.github.io/Eye_gaze_tracking-/quickstart.html) | Setup, uv, first session in 5 minutes |
 | [Recording guide](https://mrhunsaker.github.io/Eye_gaze_tracking-/recording.html) | Calibration, synchronized capture, screen capture |
 | [Analysis guide](https://mrhunsaker.github.io/Eye_gaze_tracking-/analysis.html) | Both engines, sensitivity controls, heat maps, gap report |
+| [Refinement guide](https://mrhunsaker.github.io/Eye_gaze_tracking-/refine.html) | LLM verification, consensus file, blind-spot plot |
 | [Fusion guide](https://mrhunsaker.github.io/Eye_gaze_tracking-/fusion.html) | Ground-truth JSON scoring, vision-LLM setup, re-appearance events |
 | [Methods & accuracy](https://mrhunsaker.github.io/Eye_gaze_tracking-/methods.html) | How gaze estimation works, and how far to trust it |
 | [Data formats](https://mrhunsaker.github.io/Eye_gaze_tracking-/data-formats.html) | Every file schema the app reads and writes |
@@ -140,10 +150,12 @@ The same documents live in [`docs/`](docs/) in this repository.
 app/
   index.html        Session recorder (calibration → fullscreen synchronized record & play)
   analyze.html      Offline gaze analysis (landmarks + vision-LLM engines)
+  refine.html       LLM verification of the landmark track → consensus gaze, blind-spot plot, circle comparison
   fusion.html       Stimulus fusion (ground-truth JSON or vision LLM) and behavior scoring
   js/gaze.js        Face Landmarker loading, gaze features, calibration fit, scan loop, fixations
   js/plots.js       Timeline plot, heat map + zone accumulation, gap analysis
   js/llm.js         Provider adapters (OpenRouter/OpenAI/Anthropic/Gemini), prompts, ground-truth + LLM fusion scoring
+  js/refine.js      Refinement prompt, consensus engine (correction field + gap fill), coverage plot
 stim-generate/      Stimulus generator: 5-circle video + 0.25 s ground-truth JSON
 serve.py            Zero-dependency static server; run with `uv run serve.py`
 docs/               Documentation site (published to GitHub Pages)
