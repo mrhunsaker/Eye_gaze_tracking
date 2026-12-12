@@ -165,7 +165,7 @@ def circle_position(idx: int, mode: str, phase: float, t: float) -> tuple[float,
             (MIN_X, MAX_Y),
         ]
         seg_dur = 1.5
-        c_idx = int((t / seg_dur + idx) % 4)
+        c_idx = int((t / seg_dur + idx) % 4) % 4
         frac = ((t / seg_dur + idx) % 1.0)
         # Dwell briefly at corners/edges while gliding smoothly between them
         eased = 0.5 - 0.5 * math.cos(math.pi * min(1.0, frac * 1.35))

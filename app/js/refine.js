@@ -15,9 +15,17 @@ Answer with ONLY a JSON object:
     const conf = Math.max(0, Math.min(1, Number(j.confidence) || 0));
     const quality = ["good", "degraded", "unusable"].indexOf(j.quality) !== -1 ? j.quality : "degraded";
     let attention = !face ? "no_face" : eyesClosed ? "eyes_closed" : j.looking_at_screen ? "on_screen" : "away";
-    let x = Number(j.gaze_x);
-    let y = Number(j.gaze_y);
-    if (attention !== "on_screen" || !Number.isFinite(x) || !Number.isFinite(y)) {
+    const rawX = j.gaze_x;
+    const rawY = j.gaze_y;
+    let x = Number(rawX);
+    let y = Number(rawY);
+    const coordsValid =
+      rawX != null && rawY != null && String(rawX).trim() !== "" && String(rawY).trim() !== "" &&
+      Number.isFinite(x) && Number.isFinite(y);
+    if (attention === "on_screen" && !coordsValid) {
+      attention = "away";
+    }
+    if (attention !== "on_screen") {
       return { attention, x: null, y: null, confidence: conf, quality };
     }
     return {
@@ -82,7 +90,7 @@ Answer with ONLY a JSON object:
 
     const gaze = gazeSamples.slice().sort((a, b) => a.t - b.t);
     const usable = estimates.filter(
-      (e) => e && e.attention === "on_screen" && e.quality !== "unusable" && e.confidence >= vlmMinConf
+      (e) => e && e.attention === "on_screen" && e.x != null && e.y != null && e.quality !== "unusable" && e.confidence >= vlmMinConf
     );
 
     const anchors = [];
