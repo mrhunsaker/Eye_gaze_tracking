@@ -93,8 +93,9 @@
       <button id="plotBtn" class="secondary" disabled>Plot coverage</button>
       <button id="exportPngBtn" class="secondary" disabled>Export PNG</button>
     </div>
-    <canvas id="coverage" width="960" height="540" style="max-width:100%;margin-top:12px;border-radius:8px" role="img" aria-label="All consensus gaze points plotted on the first frame of the stimulus video, colored from blue at session start to red at the end, with an optional 12 by 8 grid whose empty cells are candidate blind spots. The status line below lists the empty cells as text."></canvas>
+    <canvas id="coverage" width="960" height="540" style="max-width:100%;margin-top:12px;border-radius:8px" role="img" aria-label="All consensus gaze points plotted on the first frame of the stimulus video, colored from blue at session start to red at the end, with an optional 12 by 8 grid whose empty cells are candidate blind spots. The status line and description below give the same information as text."></canvas>
     <p class="status" aria-live="polite" id="gapStatus"></p>
+    <div class="note" id="gapNarrative" style="margin-top:10px;white-space:pre-line" role="region" aria-label="Plain-language description of the blind-spot analysis">Plot the coverage to generate a plain-language description of which screen regions received no gaze, readable here and explorable with the maidr controls on the plot.</div>
   </section>
 
   <section class="card">
@@ -120,6 +121,15 @@
 
 <script src="js/llm.js"></script>
 <script src="js/refine.js"></script>
+<script src="js/accessible.js"></script>
+<script>
+window.maidr = window.Accessible.maidrHeat({
+  id: "coverage", layerId: "coverage-layer",
+  title: "Blind-spot coverage plot",
+  xLabels: [], yLabels: [], points: [],
+});
+</script>
+<script src="https://cdn.jsdelivr.net/npm/maidr@5.0.0/dist/maidr.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const status = (el, msg, cls) => { el.textContent = msg; el.className = "status" + (cls ? " " + cls : ""); };
@@ -376,6 +386,19 @@ $("plotBtn").addEventListener("click", async () => {
     status($("gapStatus"),
       `${gaps.totalPoints} points plotted. Empty grid cells: ${gaps.gaps.length}${gaps.gaps.length ? " — " + gaps.gaps.slice(0, 8).map((g) => g.label).join("; ") : ""}.`,
       gaps.gaps.length ? "warn" : "ok");
+    const labels = window.Accessible.gridLabels(12, 8);
+    window.Accessible.register(window.Accessible.maidrHeat({
+      id: "coverage", layerId: "coverage-layer",
+      title: "Blind-spot coverage plot",
+      subtitle: `${gaps.totalPoints} consensus gaze points on a 12 by 8 grid`,
+      xLabels: labels.xLabels, yLabels: labels.yLabels,
+      points: gaps.counts,
+      fillLabel: "Gaze points in region",
+    }));
+    $("gapNarrative").textContent = window.Accessible.describeCoverageGrid(gaps.counts, 12, 8, {
+      nSessions: 1,
+      stimulusNote: "The stim-generate stimulus is designed to visit every screen region with at least two objects, so a region with no gaze here is a candidate visual-field gap rather than a hole in the stimulus.",
+    });
   } catch (e) {
     status($("gapStatus"), "Plot failed: " + e.message, "err");
   }

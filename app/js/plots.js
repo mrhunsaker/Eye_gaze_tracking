@@ -116,7 +116,7 @@ function drawHeatmap(canvas, grids) {
   for (const [name, v] of Object.entries(thirds)) {
     if (v < 0.02) gaps.push(`${name}: ${fmtPct(v)} of gaze`);
   }
-  return { coverage, gaps, thirds, emptyCellPct: 1 - coverage };
+  return { coverage, gaps, thirds, emptyCellPct: 1 - coverage, total };
 }
 
 function fmtPct(v) {
