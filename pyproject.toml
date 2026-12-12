@@ -1,7 +1,10 @@
 [project]
 name = "eye-gaze-tracking-llm"
 version = "0.1.0"
-description = "Add your description here"
+description = "Eye Gaze Study: browser-based gaze screening served by serve.py; packaged for Windows with PyInstaller"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = []
+
+[dependency-groups]
+build = ["pyinstaller>=6.10"]
