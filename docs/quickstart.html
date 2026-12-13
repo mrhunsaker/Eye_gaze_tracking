@@ -96,12 +96,14 @@ and look-latency window) are per-page controls documented on each guide; default
 <a href="design.html">design &amp; logic page</a>.</p>
 </div>
 <div class="card">
-<h2>Run from GitHub Pages</h2>
-<p>When Pages is enabled on the repository, both the app and this documentation are served
-from <code>https://mrhunsaker.github.io/Eye_gaze_tracking/</code>. The app lives under
-<code>/app/</code>. HTTPS satisfies the browser's secure-context requirement for the webcam,
-so no local server is needed. API keys and recordings still live only on the laptop in
-front of the student.</p>
+<h2>GitHub Pages (documentation only)</h2>
+<p>When Pages is enabled on the repository, this documentation is served from
+<code>https://mrhunsaker.github.io/Eye_gaze_tracking/</code>. The app itself is
+intentionally not runnable there: by design it can only run at <code>127.0.0.1</code>,
+because it needs the local server for <code>.env</code> keys, session saving to
+<code>~/Documents/eye-gaze-tracking/</code>, and the loopback-only privacy model. Run it
+with <code>uv run serve</code> (or the Windows executable) on the laptop in front of the
+student.</p>
 </div>
 <div class="card">
 <h2>Generate the stimulus (optional but recommended)</h2>
