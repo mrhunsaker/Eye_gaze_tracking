@@ -48,6 +48,48 @@ const Llm = {
         return j.choices[0].message.content;
       },
     },
+    ollama: {
+      label: "Ollama (local)",
+      defaultModel: "qwen2.5vl:latest",
+      keyOptional: true,
+      async call({ key, model, prompt, imageBase64, mime }) {
+        const env = await Llm.loadEnvConfig();
+        const base = (env.OLLAMA_BASE_URL || "http://localhost:11434/v1").replace(/\/+$/, "");
+        const headers = { "Content-Type": "application/json" };
+        if (key) headers["Authorization"] = "Bearer " + key;
+        const timeoutS = Number(env.OLLAMA_TIMEOUT) > 0 ? Number(env.OLLAMA_TIMEOUT) : 1800;
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutS * 1000) : null;
+        try {
+          const r = await fetch(base + "/chat/completions", {
+            method: "POST",
+            headers,
+            signal: ctrl ? ctrl.signal : undefined,
+            body: JSON.stringify({
+              model,
+              max_tokens: 700,
+              messages: [{
+                role: "user",
+                content: [
+                  { type: "text", text: prompt },
+                  { type: "image_url", image_url: { url: `data:${mime};base64,${imageBase64}` } },
+                ],
+              }],
+            }),
+          });
+          if (!r.ok) throw new Error(`Ollama ${r.status}: ${(await r.text()).slice(0, 300)}`);
+          const j = await r.json();
+          return j.choices[0].message.content;
+        } catch (e) {
+          if (e.name === "AbortError") {
+            throw new Error(`Ollama timed out after ${timeoutS}s (set OLLAMA_TIMEOUT in .env to change this). If the browser blocks the request, open the app via http://localhost:<port> or set OLLAMA_ORIGINS to include http://127.0.0.1:*.`, e);
+          }
+          throw e;
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      },
+    },
     openai: {
       label: "OpenAI (ChatGPT)",
       defaultModel: "gpt-4o-mini",
