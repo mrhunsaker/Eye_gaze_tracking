@@ -399,12 +399,19 @@ $("runBtn").addEventListener("click", async () => {
       $("progress").style.width = Math.round(((i + 1) / pending.length) * 100) + "%";
       renderSessions();
     }
-    status($("runStatus"), "Analysis complete.", "ok");
     renderHeatmap();
     const first = pending[0];
     selected = first;
     showTimeline(first);
     $("exportHeatBtn").disabled = false;
+    let autoSaved = 0;
+    for (const s of pending) {
+      const r = await Sessions.save(s.label + ".gaze.csv", gazeCsvBlob(s), s.sessionDir);
+      if (r && r.saved) autoSaved++;
+    }
+    status($("runStatus"), "Analysis complete." + (autoSaved
+      ? ` Original gaze CSV saved for ${autoSaved} of ${pending.length} session${pending.length === 1 ? "" : "s"} (this is the file the refine page calls "Original gaze CSV").`
+      : " Original gaze CSVs could not be auto-saved — use the export buttons below the timeline."), autoSaved ? "ok" : "warn");
   } catch (e) {
     status($("runStatus"), "Analysis failed: " + e.message, "err");
   }
@@ -431,13 +438,17 @@ function toCsv(rows) {
   return rows.map((r) => r.map((v) => v == null ? "" : String(v)).join(",")).join("\n");
 }
 
+function gazeCsvBlob(s) {
+  const rows = [["tRecMs", "tVideoMs", "x", "y", "face", "zone", "engine"]];
+  for (const p of s.samples) {
+    rows.push([p.t, p.t - (s.offsetVideoStartAfterRecMs || 0), p.x.toFixed(4), p.y.toFixed(4), p.face ? 1 : 0, p.zone || "", s.engine || "landmarks"]);
+  }
+  return new Blob([toCsv(rows)], { type: "text/csv" });
+}
+
 $("exportGazeBtn").addEventListener("click", () => {
   if (!selected) return;
-  const rows = [["tRecMs", "tVideoMs", "x", "y", "face", "zone", "engine"]];
-  for (const s of selected.samples) {
-    rows.push([s.t, s.t - (selected.offsetVideoStartAfterRecMs || 0), s.x.toFixed(4), s.y.toFixed(4), s.face ? 1 : 0, s.zone || "", selected.engine || "landmarks"]);
-  }
-  Sessions.save(selected.label + ".gaze.csv", new Blob([toCsv(rows)], { type: "text/csv" }), selected.sessionDir,
+  Sessions.save(selected.label + ".gaze.csv", gazeCsvBlob(selected), selected.sessionDir,
     (msg) => { status($("timelineStatus"), selected.label + ": " + msg, "ok"); });
 });
 

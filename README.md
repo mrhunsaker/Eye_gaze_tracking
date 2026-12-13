@@ -147,8 +147,10 @@ runs at `127.0.0.1`.
    `~/Documents/eye-gaze-tracking/<session_label>_%Y%m%d%H%M%S%f/` (subsecond precision
    means batch sessions never overwrite each other). Download links are also shown as an
    optional extra copy; move the base folder with `EYEGAZE_DATA_DIR` in `.env`.
-4. **Analyze** — load the files, pick an engine, run. Export gaze/fixation CSVs and the
-   heat map.
+4. **Analyze** — load the files, pick an engine, run. The original gaze CSV
+   (`<label>.gaze.csv` — the file the refine page calls "Original gaze CSV") is saved
+   automatically into the session folder when the run finishes; fixations CSV and heat-map
+   PNG are one-click exports.
 5. **Refine (optional, recommended)** — load the webcam `.webm`, session JSON, and gaze
    CSV; the vision LLM verifies/corrects the track and builds a **consensus gaze CSV**, the
    frame-1 blind-spot plot, and the circle comparison.
