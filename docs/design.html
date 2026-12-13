@@ -403,6 +403,29 @@ gap in the student's looking, not a hole in the stimulus. Colors and modes are i
 <code>red:perimeter_cw,red:lissajous_borders</code> gives two red circles on different paths;
 any palette color may be reused. Misspell a color or mode and the generator exits
 immediately listing the valid options.</p>
+<h3>Tracking-grid generator: full-coverage lap</h3>
+<p><code>stim-generate/generate_tracking_stimulus.py</code> uses a different movement model
+designed for students who are not ready for fluid motion, and for probing <b>tracking skill
+across the whole screen</b> rather than field mapping:</p>
+<ul>
+<li><b>96 static medium-grey circles</b> (RGB 128, 128, 128 — midway between white and
+black) fill a 12 × 8 grid; they are visual reference points only and are not in the JSON.</li>
+<li>One <b>bright target circle</b> (red, green, blue, orange, or yellow) hops cell to cell,
+one hop per <code>step_duration</code> (1 s by default, no gliding).</li>
+<li>The path <b>maximizes spatial coverage over randomness</b>: it is a seeded random
+<b>Hamiltonian cycle</b> of the grid. The target visits <b>every one of the 96 cells exactly
+once before any cell repeats</b>, each hop to an adjacent cell (diagonals allowed, including
+the wrap from the last cell back to the first). At 1 s per step a full lap takes 96 s;
+a shorter video stops partway, a longer video repeats the lap exactly.</li>
+<li><b>Seeds:</b> the same seed produces the identical lap (sessions comparable); a
+different seed produces a different lap. Cycle construction uses Warnsdorff's heuristic
+(always step to the reachable cell with the fewest onward exits, random tie-breaking),
+with retries, so a complete lap is guaranteed.</li>
+<li>The JSON records the target's exact position at every sample interval, plus
+<code>step_duration_s</code>, <code>seed</code>, and <code>path_mode:
+"full_coverage"</code>, so fusion can bind gaze to the hop locations without ever
+recording the screen.</li>
+</ul>
 </div>
 
 <div class="card">

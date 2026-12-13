@@ -71,13 +71,26 @@ shift), every VLM anchor with its offset and agreement flag, and the full per-sa
 </div>
 <div class="card">
 <h2><code>stim-generate</code> ground-truth JSON (read by fusion)</h2>
-<p>Written by <code>stim-generate/generate_stimulus.py</code> next to the stimulus video:</p>
+<p>Both generators write their JSON next to the video in
+<code>stim-generate/generated_movies/</code> (<code>5circle/</code> or <code>stimtrack/</code>);
+the JSON name always matches the video name except the extension.</p>
+<h3>Five-circle generator (<code>generate_stimulus.py</code>)</h3>
 <table>
 <tr><th>Field</th><th>Meaning</th></tr>
 <tr><td><code>video_file</code>, <code>width</code>, <code>height</code>, <code>fps</code>, <code>duration_s</code></td><td>The video the coordinates describe.</td></tr>
 <tr><td><code>sample_interval_s</code></td><td>Bin size in seconds (0.25 by default). The fusion scorer interpolates between bins, so any bin size works.</td></tr>
 <tr><td><code>circle_colors</code>, <code>circle_radius_px</code></td><td>Object names and the radius (px) used to derive on-object hit testing.</td></tr>
 <tr><td><code>samples[]</code></td><td><code>{time_s, frame, circles:{red:{x,y}, …}}</code> — exact pixel positions per object per bin.</td></tr>
+</table>
+<h3>Tracking-grid generator (<code>generate_tracking_stimulus.py</code>)</h3>
+<table>
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td><code>video_file</code>, <code>width</code>, <code>height</code>, <code>fps</code>, <code>duration_s</code>, <code>sample_interval_s</code></td><td>As above.</td></tr>
+<tr><td><code>step_duration_s</code></td><td>Seconds the target dwells on one grid cell before hopping (1 by default).</td></tr>
+<tr><td><code>seed</code>, <code>path_mode</code></td><td>Path seed (same seed = same lap) and <code>"full_coverage"</code> — the target follows a Hamiltonian cycle, visiting every one of the 96 grid cells exactly once before repeating.</td></tr>
+<tr><td><code>grid_cols</code>, <code>grid_rows</code></td><td>Grid dimensions (12 × 8).</td></tr>
+<tr><td><code>target_color</code>, <code>target_radius_px</code>, <code>grid_circle_color</code></td><td>Bright target color, its radius in px, and the medium-grey RGB of the 96 static circles.</td></tr>
+<tr><td><code>samples[]</code></td><td><code>{time_s, frame, col, row, x, y}</code> — the target's grid cell and exact pixel position per bin. Only the target is recorded; the other 95 circles are static reference points.</td></tr>
 </table>
 </div>
 <div class="card">
