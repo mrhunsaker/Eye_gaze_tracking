@@ -55,12 +55,16 @@ under-visit).</p>
 
 <div class="card">
 <h2>Section 2 — Tracking-grid movie (generate_tracking_stimulus.py)</h2>
-<p>A simpler stimulus for students who are not ready for fluid motion: <b>96 light-grey
+<p>A simpler stimulus for students who are not ready for fluid motion: <b>96 medium-grey
 circles fill a 12×8 grid</b>, and one bright target circle <b>hops cell to cell</b> — one
-movement per second by default, no gliding. The target's grid path is a seeded random walk
-(same seed → same video, so sessions are comparable), and the JSON records exactly where the
-colored circle was at every timepoint. The other 95 circles are just consistent reference
-points and are not in the JSON.</p>
+movement per second by default, no gliding. The path <b>maximizes spatial coverage over
+randomness</b>: it is a seeded random <b>Hamiltonian cycle</b> of the grid — the target
+visits <b>every one of the 96 cells exactly once before any cell repeats</b>, each hop to an
+adjacent cell (diagonals allowed, including the wrap from the last cell back to the first).
+At 1 s per step a full lap takes 96 s; a shorter video simply stops partway through the lap.
+Same seed → same lap (sessions comparable); different seed → different lap. The JSON records
+exactly where the colored circle was at every timepoint. The other 95 circles are just
+consistent reference points and are not in the JSON.</p>
 <h3>Run it</h3>
 <pre><code>uv run --with pygame generate_tracking_stimulus --color yellow
 # equivalent long form:
@@ -74,7 +78,7 @@ uv run --with pygame generate_tracking_stimulus --color blue --step-duration 0.5
 <tr><td><code>--color</code> (alias <code>--tracking</code>)</td><td><code>STIM_TRACK_COLOR</code></td><td>yellow</td><td>Bright target color: red, green, blue, orange, or yellow.</td></tr>
 <tr><td><code>--step-duration</code></td><td><code>STIM_TRACK_STEP_S</code></td><td>1.0</td><td>Seconds per grid step — 1 movement per this many seconds. Lower = faster, higher = slower.</td></tr>
 <tr><td><code>--duration</code></td><td><code>STIM_DURATION_S</code></td><td>60</td><td>Video length in seconds.</td></tr>
-<tr><td><code>--seed</code></td><td><code>STIM_TRACK_SEED</code></td><td>7</td><td>Random-walk seed; the same seed produces the identical path.</td></tr>
+<tr><td><code>--seed</code></td><td><code>STIM_TRACK_SEED</code></td><td>7</td><td>Path seed; the same seed produces the identical coverage lap, a different seed a different lap.</td></tr>
 </table>
 <p>Shared settings (<code>STIM_WIDTH/HEIGHT/FPS</code>, <code>STIM_SAMPLE_INTERVAL_S</code>,
 <code>STIM_CRF/PRESET</code>) come from the same <code>.env</code> as the five-circle
@@ -88,8 +92,9 @@ extension):</p>
 <li><code>tracking_grid_yellow_60s_0198c7a2b7c07c60b1f2e3a4b5c6d7e8.mp4</code> — the tracking stimulus video.</li>
 <li><code>tracking_grid_yellow_60s_0198c7a2b7c07c60b1f2e3a4b5c6d7e8.json</code> — per timepoint: <code>time_s</code>,
 <code>frame</code>, the target's <code>col</code>/<code>row</code> grid cell, and its exact
-<code>x</code>/<code>y</code> in pixels. Load it in the fusion page's ground-truth mode like
-any other stimulus JSON.</li>
+<code>x</code>/<code>y</code> in pixels, plus <code>path_mode</code>
+(<code>full_coverage</code>) and <code>grid_circle_color</code>. Load it in the fusion
+page's ground-truth mode like any other stimulus JSON.</li>
 </ul>
 <p class="hint">Fluid (smoothly interpolated) motion is deliberately not implemented yet;
 step-wise jumps only. A fluid mode can be added later as an opt-in flag without changing
