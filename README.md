@@ -185,11 +185,14 @@ uv run --with pygame python stim-generate/generate_stimulus.py   # run the file 
 
 ### 2 · Tracking-grid movie (`generate_tracking_stimulus.py`)
 
-For students not yet ready for fluid motion: **96 light-grey circles fill a 12×8 grid**, and
+For students not yet ready for fluid motion: **96 medium-grey circles fill a 12×8 grid**, and
 one bright target circle **hops cell to cell — one movement per second** by default, no
-gliding. The target's path is a seeded random walk (same seed → same video, so sessions are
-comparable). The JSON records the colored circle's location at every timepoint; the other
-95 circles are just visual reference points. Outputs go to
+gliding. The path **maximizes spatial coverage**: a seeded lap that visits **every one of
+the 96 cells exactly once before any cell repeats** (a random Hamiltonian cycle — every hop
+to an adjacent cell, including the wrap back to the start), so tracking skill is probed
+across the whole screen; at 1 s/step a full lap takes 96 s. Same seed → same lap (sessions
+comparable), different seed → different lap. The JSON records the colored circle's location
+at every timepoint; the other 95 circles are just visual reference points. Outputs go to
 **`stim-generate/generated_movies/stimtrack/`** with the same **UUIDv7** naming as the
 five-circle generator: `tracking_grid_<color>_<duration>s_<uuid7>.mp4` and a matching
 `.json` (same name, different extension).
@@ -204,7 +207,7 @@ uv run --with pygame generate_tracking_stimulus --color blue --step-duration 0.5
 | `--color` (alias `--tracking`) | `STIM_TRACK_COLOR` | `yellow` | Bright target color: red, green, blue, orange, yellow |
 | `--step-duration` | `STIM_TRACK_STEP_S` | `1.0` | Seconds per grid step (1 movement per this many seconds) |
 | `--duration` | `STIM_DURATION_S` | `60` | Video length in seconds |
-| `--seed` | `STIM_TRACK_SEED` | `7` | Random-walk seed; same seed = same path |
+| `--seed` | `STIM_TRACK_SEED` | `7` | Path seed; same seed = same coverage lap, different seed = different lap |
 
 Fluid (interpolated) motion is deliberately not implemented yet; it can be added later as
 an opt-in flag without changing the JSON format.
@@ -299,7 +302,7 @@ endpoint), pick the model with `OLLAMA_MODEL` (default `qwen2.5vl:latest`), and 
 | `STIM_TRACK_STEP_S` | `1.0` | Seconds per grid step (1 movement per this many seconds) |
 | `STIM_TRACK_COLOR` | `yellow` | Bright target color (CLI `--color`/`--tracking` overrides) |
 | `STIM_TRACK_RADIUS_PX` | `36` | Target circle radius in px |
-| `STIM_TRACK_SEED` | `7` | Random-walk seed (same seed = same path) |
+| `STIM_TRACK_SEED` | `7` | Path seed (same seed = same full-coverage lap) |
 | `STIM_TRACK_OUTPUT_PREFIX` | `tracking_grid` | Output file-name prefix (written to `stim-generate/generated_movies/stimtrack/` with a UUIDv7 suffix) |
 **In-app options** (per page, saved with the session): engine choice and frame stride
 (sensitivity), dropout interpolation limit, calibration on/off, screen capture on/off,

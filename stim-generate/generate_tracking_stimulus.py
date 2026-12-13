@@ -101,9 +101,10 @@ OUT_PREFIX = _cfg("STIM_TRACK_OUTPUT_PREFIX", "tracking_grid")
 CRF = _cfg("STIM_CRF", 18, int)
 FFMPEG_PRESET = _cfg("STIM_PRESET", "medium")
 
-# Grid circles are white/light grey; the single moving target is bright.
+# Grid circles are medium grey (midway between white and black); the single
+# moving target is bright.
 BACKGROUND = (22, 22, 26)
-GRID_CIRCLE_COLOR = (225, 225, 228)
+GRID_CIRCLE_COLOR = (128, 128, 128)
 BRIGHT_COLORS = {
     "red": (255, 60, 60),
     "green": (60, 225, 100),
@@ -133,41 +134,62 @@ def cell_center(col: int, row: int) -> tuple[float, float]:
 
 
 def build_path(steps: int, seed: int) -> list[tuple[int, int]]:
-    """Deterministic random walk over the 12x8 grid, one cell per step.
+    """Seeded full-coverage walk over the 12x8 grid, one adjacent cell per step.
 
-    Neighbors include diagonals; immediate reversal is avoided so the path
-    keeps making progress. Fixed seed -> the same video on every run.
+    Spatial coverage is maximized over randomness: the target follows a random
+    Hamiltonian cycle, visiting every one of the 96 cells exactly once before
+    any cell is repeated. Every hop is to an adjacent cell (diagonals allowed),
+    including the wrap from the last cell back to the first. Fixed seed -> the
+    same video on every run; different seeds -> different laps.
     """
     rng = random.Random(seed)
-    col, row = GRID_COLS // 2, GRID_ROWS // 2
-    path = [(col, row)]
-    prev = None
-    for _ in range(steps):
-        options = [
+    total = GRID_COLS * GRID_ROWS
+    cells = [(c, r) for r in range(GRID_ROWS) for c in range(GRID_COLS)]
+
+    def neighbors(cell):
+        c0, r0 = cell
+        return [
             (c, r)
             for dc in (-1, 0, 1)
             for dr in (-1, 0, 1)
             if (dc or dr)
-            and 0 <= (c := col + dc) < GRID_COLS
-            and 0 <= (r := row + dr) < GRID_ROWS
-            and (c, r) != prev
+            and 0 <= (c := c0 + dc) < GRID_COLS
+            and 0 <= (r := r0 + dr) < GRID_ROWS
         ]
-        if not options:
-            col, row = GRID_COLS // 2, GRID_ROWS // 2
-            prev = None
-            path.append((col, row))
-            continue
-        prev = (col, row)
-        col, row = rng.choice(options)
-        path.append((col, row))
-    return path
+
+    def unvisited_degree(cell, visited):
+        return sum(1 for n in neighbors(cell) if n not in visited)
+
+    def hamiltonian_cycle():
+        for _ in range(500):
+            start = rng.choice(cells)
+            path = [start]
+            visited = {start}
+            while len(path) < total:
+                options = [n for n in neighbors(path[-1]) if n not in visited]
+                if not options:
+                    break
+                options.sort(key=lambda cell: (unvisited_degree(cell, visited), rng.random()))
+                path.append(options[0])
+                visited.add(options[0])
+            if len(path) == total and max(
+                abs(path[-1][0] - start[0]), abs(path[-1][1] - start[1])
+            ) == 1:
+                return path
+        return None
+
+    cycle = hamiltonian_cycle()
+    if cycle is None:
+        raise RuntimeError("Could not build a full-coverage grid path; please report this.")
+    return [cycle[i % total] for i in range(steps + 1)]
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Generate the 12x8 tracking-grid stimulus video: 96 static "
-                    "light-grey circles; one bright circle hops cell to cell "
-                    "(one movement per STIM_TRACK_STEP_S, default 1 s)."
+                    "medium-grey circles; one bright circle hops cell to cell, "
+                    "visiting every cell once before repeating (one movement per "
+                    "STIM_TRACK_STEP_S, default 1 s)."
     )
     parser.add_argument("--color", "--tracking", dest="color",
                         choices=sorted(BRIGHT_COLORS), default=TARGET_COLOR_DEFAULT,
@@ -178,7 +200,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--duration", type=float, default=None, metavar="SECONDS",
                         help="Video length in seconds (default: STIM_DURATION_S or 60)")
     parser.add_argument("--seed", type=int, default=None,
-                        help="Random-walk seed; same seed = same path (default: STIM_TRACK_SEED or 7)")
+                        help="Path seed; same seed = same coverage lap, different seed = different lap "
+                             "(default: STIM_TRACK_SEED or 7)")
     return parser.parse_args()
 
 
@@ -274,20 +297,25 @@ def main():
         "sample_interval_s": SAMPLE_INTERVAL_S,
         "step_duration_s": step_s,
         "seed": seed,
+        "path_mode": "full_coverage",
         "grid_cols": GRID_COLS,
         "grid_rows": GRID_ROWS,
         "target_color": args.color,
         "target_radius_px": TARGET_RADIUS_PX,
+        "grid_circle_color": list(GRID_CIRCLE_COLOR),
         "samples": samples,
     }
     with open(out_json, "w", encoding="utf-8") as f_json:
         json.dump(json_payload, f_json, indent=2)
 
     visited = len({(s["col"], s["row"]) for s in samples})
+    lap_cells = GRID_COLS * GRID_ROWS
+    lap_seconds = lap_cells * step_s
     print(f"Wrote video: {out_mp4}")
     print(f"Wrote JSON: {out_json} ({len(samples)} time points at {SAMPLE_INTERVAL_S}s; "
           f"target {args.color} on a {GRID_COLS}x{GRID_ROWS} grid, 1 move per {step_s:g}s, seed {seed})")
-    print(f"Distinct grid cells visited by the target: {visited}")
+    print(f"Distinct grid cells visited by the target: {visited} of {lap_cells} "
+          f"(full lap = {lap_seconds:g}s at this step duration; no cell repeats until the lap completes)")
 
 
 if __name__ == "__main__":
