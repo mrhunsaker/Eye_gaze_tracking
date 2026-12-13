@@ -58,6 +58,7 @@
       <label class="field">Provider
         <select id="provider">
           <option value="openrouter" selected>OpenRouter (Kimi)</option>
+          <option value="ollama">Ollama (local)</option>
           <option value="openai">OpenAI (ChatGPT)</option>
           <option value="anthropic">Anthropic (Claude)</option>
           <option value="gemini">Google (Gemini)</option>
@@ -113,6 +114,7 @@
   Ground-truth scoring (stim-generate JSON) is deterministic and recommended whenever the stimulus comes from the generator; fusion quality on arbitrary videos depends on the vision model's labels.
 </footer>
 
+<script src="js/sessions.js"></script>
 <script src="js/llm.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -262,7 +264,7 @@ async function analyzeWithLlm() {
   if (!stimVideoUrl) return status($("llmStatus"), "Load a stimulus video first.", "warn");
   if (!gazeSamples.length) return status($("llmStatus"), "Load a gaze CSV first.", "warn");
   const key = keyInput.value.trim();
-  if (!key) return status($("llmStatus"), "Enter an API key for the selected provider.", "warn");
+  if (!key && !L.PROVIDERS[providerSel.value].keyOptional) return status($("llmStatus"), "Enter an API key for the selected provider.", "warn");
   if ($("rememberKey").checked) localStorage.setItem("gaze-llm-" + providerSel.value, key);
 
   $("analyzeBtn").disabled = true;
@@ -357,7 +359,7 @@ $("exportJsonBtn").addEventListener("click", () => {
     ? { groundTruth: true, stimulus: lastScores.meta, scores: { stimuli: lastScores.stimuli, reappearances: [] }, assignments: lastScores.assignments }
     : { scores: lastScores, timeline: { intervals: lastTimeline.intervals, reappearances: lastTimeline.reappearances } };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  G.download("fusion-report.json", blob);
+  Sessions.save("fusion-report.json", blob, null);
 });
 
 $("bindingCsvBtn").addEventListener("click", () => {
@@ -366,7 +368,7 @@ $("bindingCsvBtn").addEventListener("click", () => {
   for (const a of lastScores.assignments) {
     rows.push([a.tMs, a.x, a.y, a.nearestObject || "", a.nearestDistPx != null ? a.nearestDistPx : "", a.onObject]);
   }
-  G.download("gaze-object-binding.csv", new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv" }));
+  Sessions.save("gaze-object-binding.csv", new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv" }), null);
 });
 
 $("exportCsvBtn").addEventListener("click", () => {
@@ -374,12 +376,12 @@ $("exportCsvBtn").addEventListener("click", () => {
   for (const s of lastScores.stimuli) {
     rows.push([s.name, s.startMs, s.endMs, (s.gazeOnObjectPct * 100).toFixed(1), s.gazeSamples, s.seen ? 1 : 0, s.tracked ? 1 : 0]);
   }
-  G.download("stimuli-gaze.csv", new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv" }));
+  Sessions.save("stimuli-gaze.csv", new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv" }), null);
 });
 
 $("cacheBtn").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(cachedFrameAnalyses, null, 2)], { type: "application/json" });
-  G.download("stimulus-timeline-cache.json", blob);
+  Sessions.save("stimulus-timeline-cache.json", blob, null);
 });
 </script>
 </body>

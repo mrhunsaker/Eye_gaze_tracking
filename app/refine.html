@@ -43,6 +43,7 @@
       <label class="field">Provider
         <select id="provider">
           <option value="openrouter" selected>OpenRouter (Kimi)</option>
+          <option value="ollama">Ollama (local)</option>
           <option value="openai">OpenAI (ChatGPT)</option>
           <option value="anthropic">Anthropic (Claude)</option>
           <option value="gemini">Google (Gemini)</option>
@@ -120,6 +121,7 @@
 </footer>
 
 <script src="js/llm.js"></script>
+<script src="js/sessions.js"></script>
 <script src="js/refine.js"></script>
 <script src="js/accessible.js"></script>
 <script>
@@ -137,7 +139,8 @@ const fmtTime = (ms) => {
   const s = Math.max(0, Math.round(ms / 1000));
   return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
 };
-const download = (n, b) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = n; a.click(); };
+const download = (n, b) => Sessions.save(n, b, sessionMeta && sessionMeta.session_dir,
+  (msg) => { status($("gapStatus"), msg, "ok"); });
 
 const L = window.Llm, R = window.Refine;
 let webmFile = null, sessionMeta = null, gazeRaw = [];
@@ -230,7 +233,7 @@ function fixWebmDuration(video) {
 async function runRefine() {
   if (!checkInputs()) return status($("runStatus"), "Load all three inputs first.", "warn");
   const key = keyInput.value.trim();
-  if (!key) return status($("runStatus"), "Enter an API key for the selected provider.", "warn");
+  if (!key && !L.PROVIDERS[providerSel.value].keyOptional) return status($("runStatus"), "Enter an API key for the selected provider.", "warn");
   if ($("rememberKey").checked) localStorage.setItem("gaze-llm-" + providerSel.value, key);
 
   $("runBtn").disabled = true;

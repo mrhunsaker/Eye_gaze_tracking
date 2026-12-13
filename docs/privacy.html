@@ -8,22 +8,27 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>What stays on the laptop, what leaves, and under whose control</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html" class=active>Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a><a class="app" href="/app/index.html">Launch app ↗</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html" class=active>Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
 <main>
 
 <div class="card">
 <h2>Data flow</h2>
 <table>
 <tr><th>Data</th><th>Where it is processed</th><th>Where it is stored</th></tr>
-<tr><td>Webcam recording</td><td>Browser only</td><td>Memory → file you download</td></tr>
-<tr><td>Gaze features &amp; coordinates</td><td>Browser only</td><td>Session JSON / CSVs you download</td></tr>
+<tr><td>Webcam recording</td><td>Browser only</td><td>Saved by the local server to <code>~/Documents/eye-gaze-tracking/</code> on the same laptop (browser-download fallback)</td></tr>
+<tr><td>Gaze features &amp; coordinates</td><td>Browser only</td><td>Session JSON / CSVs saved by the local server to <code>~/Documents/eye-gaze-tracking/</code> on the same laptop (browser-download fallback)</td></tr>
 <tr><td>Calibration data</td><td>Browser only</td><td>Session JSON</td></tr>
 <tr><td>Stimulus frames (fusion)</td><td>Downscaled JPEGs sent to your chosen LLM provider</td><td>Provider-side per its policy</td></tr>
 <tr><td>Webcam frames (vision-LLM engine)</td><td>Downscaled JPEGs sent to your chosen LLM provider — <b>includes the student's face</b></td><td>Provider-side per its policy</td></tr>
 <tr><td>API keys</td><td>Browser</td><td>Local <code>.env</code> (gitignored, read only by <code>serve.py</code>) or pasted into the page; page memory, optionally <code>localStorage</code> on that laptop</td></tr>
 </table>
 <p class="hint">The landmark engine is fully offline. The vision-LLM analysis engine is the
-only feature that ever sends imagery of the student; fusion sends only stimulus imagery.</p>
+only feature that ever sends imagery of the student; fusion sends only stimulus imagery.
+Choosing the <b>Ollama (local)</b> provider keeps even those frames on this laptop — they
+go only to your own Ollama server.
+The save endpoint in <code>serve.py</code> writes only to your chosen data folder
+(<code>~/Documents/eye-gaze-tracking/</code> by default, <code>EYEGAZE_DATA_DIR</code> to
+change it), accepts requests from the local machine only, and never uploads anything.</p>
 </div>
 <div class="card">
 <h2>Consent and IRB guidance</h2>

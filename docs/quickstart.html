@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>From clone to first session in about five minutes</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html" class=active>Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a><a class="app" href="/app/index.html">Launch app ↗</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html" class=active>Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
 <main>
 
 <div class="card">
@@ -28,9 +28,10 @@ creates an isolated environment automatically — nothing is installed globally.
 cd Eye_gaze_tracking
 uv run serve.py            # http://127.0.0.1:8000
 uv run serve.py --open     # also opens the browser
-uv run serve.py 8500       # custom port</code></pre>
-<p class="hint">Without uv: <code>python3 serve.py</code> or
-<code>python3 -m http.server 8000</code> — any static server works (the latter does not read
+uv run serve.py 7911       # custom port (CLI wins over EYEGAZE_PORT)</code></pre>
+<p class="hint">Busy ports (Docker, other projects): set <code>EYEGAZE_PORT=7911</code> in
+<code>.env</code>; if the preferred port is taken, the server falls back through 8000–8010.
+Without uv: <code>python3 serve.py</code> — any static server works (the latter does not read
 <code>.env</code>). Note the server binds to <code>127.0.0.1</code> only: recordings stay on
 the laptop.</p>
 </div>
@@ -62,6 +63,7 @@ Precedence: real environment variables → <code>stim-generate/.env</code> (gene
 <tr><td><code>OPENAI_API_KEY</code></td><td>—</td><td>OpenAI key (ChatGPT vision models)</td></tr>
 <tr><td><code>ANTHROPIC_API_KEY</code></td><td>—</td><td>Anthropic key (Claude vision models)</td></tr>
 <tr><td><code>GEMINI_API_KEY</code></td><td>—</td><td>Google key (Gemini vision models)</td></tr>
+<tr><td><code>OLLAMA_BASE_URL</code> / <code>OLLAMA_MODEL</code></td><td><code>http://localhost:11434/v1</code> / <code>qwen2.5vl:latest</code></td><td>Local Ollama server and vision model — no key, nothing uploaded</td></tr>
 <tr><td><code>OPENROUTER_MODEL</code></td><td><code>moonshotai/kimi-vl-a3b-thinking</code></td><td>Model override (must be vision-capable)</td></tr>
 <tr><td><code>OPENAI_MODEL</code></td><td><code>gpt-4o-mini</code></td><td>Model override</td></tr>
 <tr><td><code>ANTHROPIC_MODEL</code></td><td><code>claude-3-5-sonnet-latest</code></td><td>Model override</td></tr>
@@ -86,7 +88,7 @@ Precedence: real environment variables → <code>stim-generate/.env</code> (gene
 <h3>Run commands</h3>
 <pre><code>uv run serve.py              # app at http://127.0.0.1:8000
 uv run serve.py --open       # + open the browser
-uv run serve.py 8500         # custom port
+uv run serve.py 7911         # custom port (or EYEGAZE_PORT in .env)
 uv run --with pygame python stim-generate/generate_stimulus.py</code></pre>
 <p class="hint">The generator needs <code>ffmpeg</code> on <code>PATH</code>. In-app options
 (engine, sensitivity, calibration, screen capture, VLM interval/confidence, fusion radius
@@ -122,7 +124,9 @@ the <a href="fusion.html">fusion guide</a>.</p>
 <li>Enter a session label, choose the stimulus video, click <b>Enable webcam</b>.</li>
 <li>Leave <b>Run 9-point calibration first</b> unchecked for a movement-tolerant first run.</li>
 <li>Click <b>Record &amp; play video</b>. Recording and playback start together.</li>
-<li>When the video ends, download the <code>.webm</code> and <code>.session.json</code>.</li>
+<li>When the video ends, the <code>.webm</code> and <code>.session.json</code> are saved to
+<code>~/Documents/eye-gaze-tracking/&lt;session&gt;/</code> (⬇ links give an extra copy in
+Downloads if you want one).</li>
 <li>Go to <code>app/analyze.html</code>, add those files, run <b>Analyze all sessions</b>.</li>
 <li>Optionally go to <code>app/refine.html</code> with the webcam <code>.webm</code>, session JSON, and gaze CSV: the vision LLM verifies/corrects the track and builds a <b>consensus gaze CSV</b> plus the frame-1 blind-spot plot.</li>
 <li>Go to <code>app/fusion.html</code>, load the consensus (or raw) gaze CSV plus the stim-generate JSON, and click <b>Score with ground truth</b> — or run the vision-LLM path for arbitrary videos.</li>
