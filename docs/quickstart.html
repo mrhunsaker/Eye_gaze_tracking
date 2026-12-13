@@ -133,7 +133,10 @@ the <a href="fusion.html">fusion guide</a>.</p>
 <li>When the video ends, the <code>.webm</code> and <code>.session.json</code> are saved to
 <code>~/Documents/eye-gaze-tracking/&lt;session&gt;/</code> (⬇ links give an extra copy in
 Downloads if you want one).</li>
-<li>Go to <code>app/analyze.html</code>, add those files, run <b>Analyze all sessions</b>.</li>
+<li>Go to <code>app/analyze.html</code>, add those files, run <b>Analyze all sessions</b>. When the
+run finishes, the original gaze CSV (<code>&lt;label&gt;.gaze.csv</code>) is saved automatically
+into each session's folder — this is the "Original gaze CSV" the refine page asks for.
+Fixations CSV and heat-map PNG exports remain manual buttons.</li>
 <li>Optionally go to <code>app/refine.html</code> with the webcam <code>.webm</code>, session JSON, and gaze CSV: the vision LLM verifies/corrects the track and builds a <b>consensus gaze CSV</b> plus the frame-1 blind-spot plot.</li>
 <li>Go to <code>app/fusion.html</code>, load the consensus (or raw) gaze CSV plus the stim-generate JSON, and click <b>Score with ground truth</b> — or run the vision-LLM path for arbitrary videos.</li>
 </ol>
