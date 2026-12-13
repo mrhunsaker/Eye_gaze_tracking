@@ -19,7 +19,6 @@ pre code{padding:0;background:none}
 table{width:100%;border-collapse:collapse;font-size:.9rem;margin:8px 0;display:block;overflow-x:auto}
 th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top}
 th{color:var(--muted)}
-td code,th code{word-break:break-word;overflow-wrap:anywhere}
 td p{margin:.3rem 0}
 .hint{color:var(--muted);font-size:.9rem}
 footer.site{color:var(--muted);font-size:.82rem;padding:0 24px 36px;max-width:960px;margin:0 auto}
