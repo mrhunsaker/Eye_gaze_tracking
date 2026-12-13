@@ -40,6 +40,10 @@ deterministic:</p>
 <li><b>OpenRouter</b> (default) with Kimi vision (<code>moonshotai/kimi-vl-a3b-thinking</code>), or OpenAI (ChatGPT), Anthropic (Claude), or Google (Gemini) with sensible default models — or <b>Ollama (local)</b>, which runs on your own laptop so no frames leave it.</li>
 <li>Keys stay in the browser; "Remember key" stores them in <code>localStorage</code> on that laptop only. Leave it unchecked on shared machines.</li>
 <li>Frames are sampled evenly across the video (default 30, max 60), downscaled to 512 px JPEG — small, cheap requests.</li>
+<li><b>Test connection</b> probes the provider's endpoint for its model list without sending frames
+(for Ollama: server reachable, installed models, whether <code>ollama pull</code> is needed). During a
+run the status line shows the frame counter, previous-call duration, and any failed frames are logged
+to the browser console (F12); a total failure names the last per-frame error.</li>
 </ul>
 </div>
 <div class="card">

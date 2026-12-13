@@ -81,6 +81,7 @@
       <label class="field">Gaze latency window for re-selection (s)
         <input type="number" id="latency" value="5" min="1" max="15">
       </label>
+      <button id="testBtn" class="secondary" type="button">Test connection</button>
       <button id="analyzeBtn">Analyze stimuli with vision LLM</button>
       <button id="reuseBtn" class="secondary">Score using cached timeline</button>
     </div>
@@ -282,12 +283,19 @@ async function analyzeWithLlm() {
     const provider = L.PROVIDERS[providerSel.value];
     const model = modelInput.value.trim() || provider.defaultModel;
     const frameAnalyses = [];
+    let lastErr = null;
+    let lastMs = 0;
     for (let i = 0; i < frames.length; i++) {
-      status($("llmStatus"), `Vision model: frame ${i + 1}/${frames.length} (${G.fmtTime(frames[i].tMs)})…`);
+      status($("llmStatus"), `${provider.label} · ${model} · frame ${i + 1}/${frames.length} (${G.fmtTime(frames[i].tMs)}) · last call ${lastMs}ms…`);
+      const callT0 = performance.now();
       try {
         const text = await provider.call({ key, model, prompt: L.FRAME_PROMPT, imageBase64: frames[i].base64, mime: frames[i].mime });
+        lastMs = Math.round(performance.now() - callT0);
         frameAnalyses.push({ tMs: frames[i].tMs, analysis: L.parseJson(text) });
       } catch (e) {
+        lastMs = Math.round(performance.now() - callT0);
+        lastErr = e && e.message ? e.message : String(e);
+        console.warn(`Fusion: frame ${i + 1} (t=${frames[i].tMs}ms) failed after ${lastMs}ms —`, lastErr);
         frameAnalyses.push({ tMs: frames[i].tMs, analysis: null, error: String(e).slice(0, 200) });
       }
       $("progress").style.width = Math.round(30 + ((i + 1) / frames.length) * 70) + "%";
@@ -295,7 +303,7 @@ async function analyzeWithLlm() {
     cachedFrameAnalyses = frameAnalyses;
     const okCount = frameAnalyses.filter((f) => f.analysis).length;
     if (!okCount) {
-      status($("llmStatus"), "Vision model returned no usable frames — check the API key/model, then retry.", "err");
+      status($("llmStatus"), `All ${frames.length} vision-model calls failed.${lastErr ? " Last error: " + String(lastErr).slice(0, 300) : ""} Use Test connection and the browser console (F12) for per-frame details.`, "err");
       return;
     }
     status($("llmStatus"), `Vision model done: ${okCount}/${frames.length} frames analyzed.`, "ok");
@@ -350,6 +358,21 @@ function scoreAndRender() {
   renderReport(lastScores);
   status($("llmStatus"), "Report ready.", "ok");
 }
+
+$("testBtn").addEventListener("click", async () => {
+  const p = L.PROVIDERS[providerSel.value];
+  const key = keyInput.value.trim();
+  const model = modelInput.value.trim() || p.defaultModel;
+  status($("llmStatus"), `Testing ${p.label} — asking for its model list at the configured endpoint…`);
+  $("testBtn").disabled = true;
+  try {
+    const r = await p.probe({ key, model });
+    status($("llmStatus"), `${p.label} (${model}): ${r.ok ? "reachable — " + r.detail : "FAILED — " + r.detail}${r.ms != null ? " [" + r.ms + "ms]" : ""}`, r.ok ? "ok" : "err");
+  } catch (e) {
+    status($("llmStatus"), `Test failed: ${e.message}`, "err");
+  }
+  $("testBtn").disabled = false;
+});
 
 $("analyzeBtn").addEventListener("click", analyzeWithLlm);
 $("reuseBtn").addEventListener("click", () => { gazeSamples.length ? scoreAndRender() : status($("llmStatus"), "Load a gaze CSV first.", "warn"); });

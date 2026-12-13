@@ -64,6 +64,20 @@ presented to maidr as the same 12×8 grid of per-region point counts the visual 
 <h2>Practical notes</h2>
 <ul>
 <li>Cost scales with frames; 500 ms over a 60 s recording is 120 frames — typically a few cents on OpenRouter.</li>
+<li><b>Seeing what the model is doing</b> — while the run progresses, the status line under the
+button shows the provider, model, frame counter, the duration of the previous call, and running
+ok/failed counts, so a slow local model load or a hung request is visible instead of silent.
+Every failed frame is also logged to the browser console (F12 → Console).</li>
+<li><b>Test connection</b> — the button next to <b>Run</b> asks the selected provider's endpoint
+for its model list without sending any frames. For Ollama it reports the endpoint it contacted,
+how many models are installed, and whether the configured model needs <code>ollama pull</code>;
+if the endpoint can't be reached it tells you whether Ollama is likely not running or the browser
+blocked the call (CORS — open the app via <code>http://localhost:&lt;port&gt;</code> or start Ollama
+with <code>OLLAMA_ORIGINS=http://127.0.0.1:*</code>). Same button on the analysis and fusion pages.</li>
+<li><b>If a run fails fast with "no usable on-screen gaze estimates"</b> — the refined error now
+names the last per-frame error (e.g. <code>Failed to fetch</code> means the model endpoint was
+never reached: server down, wrong <code>OLLAMA_BASE_URL</code>, or CORS), so you can tell a
+connection problem from a key/model problem before retrying.</li>
 <li>Check the agreement % first: high agreement means the landmark track was healthy and the LLM pass is mostly confirmation. Low agreement plus large mean shift is exactly the head-movement case this pass exists for.</li>
 <li>Treat consensus coordinates as video-frame normalized (0–1), like all analyzer exports.</li>
 <li>The LLM pass refines regions-of-interest; it does not upgrade webcam gaze to clinical precision. See <a href="methods.html">Methods &amp; accuracy</a>.</li>

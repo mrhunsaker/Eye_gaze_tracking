@@ -33,6 +33,10 @@ engines but keep the table informative.</p>
 <li>Samples the webcam recording at a configurable interval (default 500 ms, capped at 300 frames), downscales frames to 384 px, and asks the selected provider (OpenRouter/Kimi by default; cloud keys or a local <b>Ollama</b> model) to classify each frame: eyes closed? looking at screen? which of 9 screen zones, or away?</li>
 <li>Zone centers become gaze coordinates, so the same plots, fixations, heat map, and CSV pipeline apply.</li>
 <li>No calibration is used; results are deliberately coarse (9 zones) but robust to large head movement.</li>
+<li>Progress is visible per frame — provider, model, frame counter, previous-call duration, and failed
+&nbsp;count in the status line — and every failed frame is logged to the browser console (F12). A
+<b>Test connection</b> button probes the provider's endpoint (for Ollama: is the server reachable,
+which models are installed, is <code>ollama pull</code> needed) without sending any frames.</li>
 </ul>
 <div class="warn">This engine sends downscaled webcam frames (which include the student's face) to the LLM provider. Use it only where that is acceptable under your consent/IRB arrangements; the landmark engine is fully offline. See <a href="privacy.html">Privacy</a>.</div>
 </div>

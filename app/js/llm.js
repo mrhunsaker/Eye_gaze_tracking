@@ -23,6 +23,16 @@ const Llm = {
     }
   },
 
+  async _probeModels(url, headers) {
+    const t0 = performance.now();
+    const r = await fetch(url, { headers: headers || {}, cache: "no-store" });
+    const ms = Math.round(performance.now() - t0);
+    if (!r.ok) return { ok: false, ms, detail: `HTTP ${r.status}: ${(await r.text()).slice(0, 200)}` };
+    const j = await r.json().catch(() => null);
+    const ids = j && j.data ? j.data.map((m) => m.id) : j && j.models ? j.models.map((m) => String(m.name || m.id || "").replace(/^models\//, "")) : null;
+    return { ok: true, ms, ids, detail: ids && ids.length ? ids.length + " model(s) available" : "reachable" };
+  },
+
   PROVIDERS: {
     openrouter: {
       label: "OpenRouter (Kimi)",
@@ -46,6 +56,13 @@ const Llm = {
         if (!r.ok) throw new Error(`OpenRouter ${r.status}: ${(await r.text()).slice(0, 300)}`);
         const j = await r.json();
         return j.choices[0].message.content;
+      },
+      async probe({ key }) {
+        try {
+          return await Llm._probeModels("https://openrouter.ai/api/v1/models", { "Authorization": "Bearer " + key });
+        } catch (e) {
+          return { ok: false, detail: "Could not reach openrouter.ai (" + e.message + ")" };
+        }
       },
     },
     ollama: {
@@ -89,6 +106,22 @@ const Llm = {
           if (timer) clearTimeout(timer);
         }
       },
+      async probe({ key, model }) {
+        const env = await Llm.loadEnvConfig();
+        const base = (env.OLLAMA_BASE_URL || "http://localhost:11434/v1").replace(/\/+$/, "");
+        const headers = {};
+        if (key) headers["Authorization"] = "Bearer " + key;
+        try {
+          const res = await Llm._probeModels(base + "/models", headers);
+          if (!res.ok) return res;
+          if (res.ids && model && !res.ids.some((id) => id === model || id.split(":")[0] === model.split(":")[0])) {
+            res.detail += ` — note: "${model}" is not installed; run: ollama pull ${model}`;
+          }
+          return res;
+        } catch (e) {
+          return { ok: false, detail: `Could not reach ${base}/models (${e.message}). Check that Ollama is running, and that the browser is allowed to call it: open this app via http://localhost:<port>, or start Ollama with OLLAMA_ORIGINS=http://127.0.0.1:* (CORS).` };
+        }
+      },
     },
     openai: {
       label: "OpenAI (ChatGPT)",
@@ -112,6 +145,13 @@ const Llm = {
         if (!r.ok) throw new Error(`OpenAI ${r.status}: ${(await r.text()).slice(0, 300)}`);
         const j = await r.json();
         return j.choices[0].message.content;
+      },
+      async probe({ key }) {
+        try {
+          return await Llm._probeModels("https://api.openai.com/v1/models", { "Authorization": "Bearer " + key });
+        } catch (e) {
+          return { ok: false, detail: "Could not reach api.openai.com (" + e.message + ")" };
+        }
       },
     },
     anthropic: {
@@ -142,6 +182,13 @@ const Llm = {
         const j = await r.json();
         return j.content.map((c) => c.text || "").join("");
       },
+      async probe({ key }) {
+        try {
+          return await Llm._probeModels("https://api.anthropic.com/v1/models", { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" });
+        } catch (e) {
+          return { ok: false, detail: "Could not reach api.anthropic.com (" + e.message + ")" };
+        }
+      },
     },
     gemini: {
       label: "Google (Gemini)",
@@ -164,6 +211,13 @@ const Llm = {
         const j = await r.json();
         const parts = j.candidates?.[0]?.content?.parts || [];
         return parts.map((p) => p.text || "").join("");
+      },
+      async probe({ key }) {
+        try {
+          return await Llm._probeModels(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+        } catch (e) {
+          return { ok: false, detail: "Could not reach generativelanguage.googleapis.com (" + e.message + ")" };
+        }
       },
     },
   },
