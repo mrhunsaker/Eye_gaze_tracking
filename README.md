@@ -77,7 +77,7 @@ app is served over `localhost` by `serve.py` — by design it runs only on the l
 ### Run locally with uv (recommended)
 
 ```bash
-cp .env.template .env      # then add your API key(s)
+cp .env.template .env      # Ollama (local) is active by default; edit if you want a cloud provider
 uv run serve               # http://127.0.0.1:8000 — entry point from pyproject
 uv run serve.py            # same result, runs the file directly
 uv run serve.py --open     # same, plus opens the browser
@@ -91,8 +91,13 @@ back through 8000–8010.
 Without uv, any static server works: `python3 serve.py` or `python3 -m http.server 8000`
 (the latter doesn't read `.env`; paste keys into the page instead).
 
-**API keys via `.env`** — copy `.env.template` to `.env`, fill in the provider key(s) and
-optional model overrides, and the app prefills them automatically. `.env` is gitignored and
+**LLM providers via `.env` (pick exactly one)** — copy `.env.template` to `.env` and
+uncomment exactly ONE provider block; every other block stays commented out. The shipped
+template has the **Ollama (local)** block active so the privacy-preserving setup is the
+default: every video frame and every analysis stays on this laptop and no cloud key is
+ever in play. Prefer a cloud provider? Comment the Ollama block out and uncomment the
+OpenRouter (Kimi), OpenAI, Anthropic, or Gemini block instead, then paste your key. The
+app prefills the active provider's key and model automatically. `.env` is gitignored and
 stays local; `serve.py` exposes only whitelisted, non-empty values at a same-origin
 `/env.json` endpoint and never serves the file itself. Manual entry in the app always takes
 precedence. On GitHub Pages there is no `.env` — paste keys into the page.
@@ -253,10 +258,12 @@ Everything below is optional.
 | `EYEGAZE_DATA_DIR` | `~/Documents/eye-gaze-tracking` | Base folder the local server saves into. Each session gets one UTC-timestamped subfolder: `<session_label>_%Y%m%d%H%M%S%f` (year→seconds + microseconds), so batch sessions and repeated exports never overwrite each other. Recordings, session JSONs, and analysis exports are written there; when the local server is not available (GitHub Pages), files fall back to the browser's Downloads folder. |
 | `EYEGAZE_PORT` | `8000` | Preferred port for `serve.py` (a CLI port argument wins). Use e.g. `7911` when Docker or other projects already occupy 8000/8080; if the preferred port is busy, 8000–8010 are tried before giving up. |
 
-**LLM providers** (only the provider selected on the page is used; keys stay local):
+**LLM providers** — in `.env.template`, uncomment exactly ONE provider block and leave all
+others commented (Ollama ships active as the privacy-preserving default); the provider you
+select on the page is the one used, and keys never leave the laptop:
 
-Ollama support: choose **Ollama (local)** on the analysis/refine/fusion pages to run the
-vision pass on your own laptop (nothing uploaded). Point it at your server with
+Ollama (local, active by default): choose **Ollama (local)** on the analysis/refine/fusion
+pages to run the vision pass on your own laptop (nothing uploaded). Point it at your server with
 `OLLAMA_BASE_URL` (default `http://localhost:11434/v1`, Ollama's OpenAI-compatible
 endpoint), pick the model with `OLLAMA_MODEL` (default `qwen2.5vl:latest`), and raise
 `OLLAMA_TIMEOUT` if a big local model is slow. No API key unless your server has auth

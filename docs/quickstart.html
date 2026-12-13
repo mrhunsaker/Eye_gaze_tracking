@@ -36,15 +36,19 @@ Without uv: <code>python3 serve.py</code> — any static server works (the latte
 the laptop.</p>
 </div>
 <div class="card">
-<h2>API keys via <code>.env</code></h2>
-<pre><code>cp .env.template .env    # then add your key(s)</code></pre>
-<p>Supported keys: <code>OPENROUTER_API_KEY</code>, <code>OPENAI_API_KEY</code>,
-<code>ANTHROPIC_API_KEY</code>, <code>GEMINI_API_KEY</code>, plus optional
-<code>*_MODEL</code> overrides. <code>serve.py</code> reads <code>.env</code> and exposes
-only whitelisted, non-empty values at the same-origin <code>/env.json</code> endpoint — the
-file itself is never served, and <code>.env</code> is gitignored. The app prefills the key
-and model from it; manual entry always takes precedence. On GitHub Pages there is no
-<code>.env</code> — paste keys into the page.</p>
+<h2>LLM provider via <code>.env</code> — pick exactly one block</h2>
+<pre><code>cp .env.template .env    # Ollama (local) is active by default — no key, nothing uploaded</code></pre>
+<p><code>.env.template</code> is organized as one commented block per provider: Ollama
+(local), OpenRouter (Kimi), OpenAI, Anthropic, and Gemini. <b>Uncomment exactly ONE block
+and leave all the others commented out.</b> The shipped template has the <b>Ollama
+(local)</b> block active so the privacy-preserving setup is the default: every video frame
+and every analysis stays on this laptop and no cloud API key is ever in play. To use a
+cloud provider instead, comment the Ollama block out, uncomment that provider's block, and
+paste your key (plus an optional <code>*_MODEL</code> override). <code>serve.py</code>
+reads <code>.env</code> and exposes only whitelisted, non-empty values at the same-origin
+<code>/env.json</code> endpoint — the file itself is never served, and <code>.env</code> is
+gitignored. The app prefills the key and model from it; manual entry always takes
+precedence. On GitHub Pages there is no <code>.env</code> — paste keys into the page.</p>
 <p>The same <code>.env</code> also configures the <b>stimulus generator</b>: optional
 <code>STIM_*</code> variables control duration, fps, resolution, the 0.25 s sample
 interval, circle radius, margins, circle colors/trajectories
@@ -56,7 +60,7 @@ interval, circle radius, margins, circle colors/trajectories
 <p>All configuration lives in <code>.env</code> (copy <code>.env.template</code>).
 Precedence: real environment variables → <code>stim-generate/.env</code> (generator only)
 → repo-root <code>.env</code> → built-in defaults. Everything below is optional.</p>
-<h3>LLM providers (keys stay on this laptop)</h3>
+<h3>LLM providers (one active block in <code>.env</code>; keys stay on this laptop)</h3>
 <table>
 <tr><th>Variable</th><th>Default</th><th>Meaning</th></tr>
 <tr><td><code>OPENROUTER_API_KEY</code></td><td>—</td><td>OpenRouter key (Kimi vision models; recommended default)</td></tr>
