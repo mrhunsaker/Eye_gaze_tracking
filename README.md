@@ -154,15 +154,19 @@ Full details for both generators, including every option and the JSON formats, l
 
 ### 1 · Five-circle visual-field movie (`generate_stimulus.py`)
 
-Renders the controlled **5-circle visual-field stimulus** (`visual_field_5circles_60s.mp4`,
+Renders the controlled **5-circle visual-field stimulus** (`visual_field_5circles_60s_<uuid7>.mp4`,
 1920×1080, 60 fps, 60 s): five colored circles sweeping the far edges, corners, and full
 screen to probe the entire visual field. Circles are drawn at a **132 px diameter** by
 default (`STIM_RADIUS_PX=66`, 3× the original 44 px) so they are easy to see and to
-gaze-localize on a laptop webcam. Alongside the video it writes:
+gaze-localize on a laptop webcam. Every file is written to
+**`stim-generate/generated_movies/5circle/`** with a **UUIDv7 suffix** (`.hex` form, no
+hyphens) before the extension, so batch runs never collide or produce `(1)` copies — and
+the JSON keeps the same name as the video except the extension:
 
-- `visual_field_5circles_60s_0p25s.json` — **ground truth**: every circle's exact pixel
+- `visual_field_5circles_60s_<uuid7>.mp4` — the stimulus video to play in the recorder;
+- `visual_field_5circles_60s_<uuid7>.json` — **ground truth**: every circle's exact pixel
   position every **0.25 s** (plus `circle_radius_px`), used directly by the fusion page;
-- `visual_field_5circles_60s_frames.csv` — per-frame coordinates for all five circles.
+- `visual_field_5circles_60s_<uuid7>_frames.csv` — per-frame coordinates for all five circles.
 
 ```bash
 uv run --with pygame generate_stimulus                 # entry point
@@ -175,7 +179,10 @@ For students not yet ready for fluid motion: **96 light-grey circles fill a 12×
 one bright target circle **hops cell to cell — one movement per second** by default, no
 gliding. The target's path is a seeded random walk (same seed → same video, so sessions are
 comparable). The JSON records the colored circle's location at every timepoint; the other
-95 circles are just visual reference points.
+95 circles are just visual reference points. Outputs go to
+**`stim-generate/generated_movies/stimtrack/`** with the same **UUIDv7** naming as the
+five-circle generator: `tracking_grid_<color>_<duration>s_<uuid7>.mp4` and a matching
+`.json` (same name, different extension).
 
 ```bash
 uv run --with pygame generate_tracking_stimulus --color yellow        # or: --tracking yellow
@@ -200,8 +207,8 @@ Every generator setting is optional and configurable from `.env` — duration, f
 resolution, 0.25 s sample interval, circle radius, margins, the circle list
 (`color:mode` pairs, e.g. `STIM_CIRCLES=red:perimeter_cw,blue:lissajous_borders`), output
 file names, and ffmpeg quality. See [Configuration reference](#configuration-reference)
-for the full list; outputs are always written next to `generate_stimulus.py` with names
-derived from your duration and sample-interval settings.
+for the full list; outputs are always written to `stim-generate/generated_movies/` with a
+UUIDv7 suffix derived from the moment of generation.
 
 **Trajectory modes** (the `mode` in each `color:mode` pair — how that circle moves):
 
@@ -252,7 +259,7 @@ Everything below is optional.
 | `STIM_MARGIN_X` | `28` | Horizontal margin circles can reach (px) |
 | `STIM_MARGIN_Y` | `28` | Vertical margin circles can reach (px) |
 | `STIM_CIRCLES` | 5 defaults above | `color:mode` pairs, 1–8 entries |
-| `STIM_OUTPUT_PREFIX` | `visual_field_5circles` | Output file name prefix |
+| `STIM_OUTPUT_PREFIX` | `visual_field_5circles` | Output file name prefix (written to `stim-generate/generated_movies/5circle/` with a UUIDv7 suffix; JSON matches the video name except the extension) |
 | `STIM_CRF` | `18` | ffmpeg libx264 quality (lower = better/larger) |
 | `STIM_PRESET` | `medium` | ffmpeg libx264 preset |
 
@@ -264,7 +271,7 @@ Everything below is optional.
 | `STIM_TRACK_COLOR` | `yellow` | Bright target color (CLI `--color`/`--tracking` overrides) |
 | `STIM_TRACK_RADIUS_PX` | `36` | Target circle radius in px |
 | `STIM_TRACK_SEED` | `7` | Random-walk seed (same seed = same path) |
-| `STIM_TRACK_OUTPUT_PREFIX` | `tracking_grid` | Output file-name prefix |
+| `STIM_TRACK_OUTPUT_PREFIX` | `tracking_grid` | Output file-name prefix (written to `stim-generate/generated_movies/stimtrack/` with a UUIDv7 suffix) |
 **In-app options** (per page, saved with the session): engine choice and frame stride
 (sensitivity), dropout interpolation limit, calibration on/off, screen capture on/off,
 VLM frame interval and confidence threshold on the refine page, fusion radius override and
@@ -317,7 +324,7 @@ app/
   js/plots.js       Timeline plot, heat map + zone accumulation, gap analysis
   js/llm.js         Provider adapters (OpenRouter/OpenAI/Anthropic/Gemini), prompts, ground-truth + LLM fusion scoring
   js/refine.js      Refinement prompt, consensus engine (correction field + gap fill), coverage plot
-stim-generate/      Stimulus generators: 5-circle visual-field video + tracking-grid video (0.25 s ground-truth JSONs)
+stim-generate/      Stimulus generators: 5-circle visual-field video + tracking-grid video (0.25 s ground-truth JSONs); outputs land in stim-generate/generated_movies/{5circle,stimtrack}/ with UUIDv7 file names
 generate_stimulus.py            Entry-point shim: `uv run generate_stimulus` runs stim-generate/generate_stimulus.py
 generate_tracking_stimulus.py   Entry-point shim: `uv run generate_tracking_stimulus`
 serve.py            Zero-dependency static server; run with `uv run serve.py`

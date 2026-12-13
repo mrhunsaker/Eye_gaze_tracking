@@ -107,9 +107,10 @@ front of the student.</p>
 a ground-truth JSON log of every circle's position at <b>0.25 s</b> bins — so fusion needs
 no API key and the screen never has to be recorded.</p>
 <pre><code>uv run --with pygame python stim-generate/generate_stimulus.py   # needs ffmpeg on PATH</code></pre>
-<p>Keep the two outputs together (both are written next to <code>generate_stimulus.py</code>):
-<code>visual_field_5circles_60s.mp4</code> for playback and
-<code>visual_field_5circles_60s_0p25s.json</code> for fusion. Every setting — duration,
+<p>Keep the two outputs together (both are written to
+<code>stim-generate/generated_movies/5circle/</code> with a UUIDv7 suffix, the JSON
+matching the video name except the extension): the <code>.mp4</code> for playback and the
+<code>.json</code> for fusion. Every setting — duration,
 fps, resolution, sample interval, circles, margins — can be overridden via optional
 <code>STIM_*</code> variables in <code>.env</code>; see <code>.env.template</code>. See also
 the <a href="fusion.html">fusion guide</a>.</p>

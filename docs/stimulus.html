@@ -39,11 +39,14 @@ colors/trajectories (<code>STIM_CIRCLES=red:perimeter_cw,…</code>), output pre
 encoding quality. Key default: circles are drawn at a <b>132 px diameter</b>
 (<code>STIM_RADIUS_PX=66</code>, 3× the original 44 px) so they are easy to see and to
 gaze-localize on a laptop webcam.</p>
-<h3>Outputs (written to <code>stim-generate/</code>)</h3>
+<h3>Outputs (written to <code>stim-generate/generated_movies/5circle/</code>)</h3>
+<p>Every run appends a <b>UUIDv7</b> (<code>.hex</code> form, no hyphens) before the
+extension, so batch generation never overwrites files or creates <code>(1)</code> copies.
+The JSON keeps the same name as the video except the extension. Example for a 60 s run:</p>
 <ul>
-<li><code>visual_field_5circles_60s.mp4</code> — the stimulus video to play in the recorder.</li>
-<li><code>visual_field_5circles_60s_0p25s.json</code> — ground truth: every circle's exact x/y at each 0.25 s bin.</li>
-<li><code>visual_field_5circles_60s_frames.csv</code> — per-frame positions for custom analysis.</li>
+<li><code>visual_field_5circles_60s_0198c7a2b7c07c60b1f2e3a4b5c6d7e8.mp4</code> — the stimulus video to play in the recorder.</li>
+<li><code>visual_field_5circles_60s_0198c7a2b7c07c60b1f2e3a4b5c6d7e8.json</code> — ground truth: every circle's exact x/y at each 0.25 s bin (same name as the video).</li>
+<li><code>visual_field_5circles_60s_0198c7a2b7c07c60b1f2e3a4b5c6d7e8_frames.csv</code> — per-frame positions for custom analysis.</li>
 </ul>
 <p>The script ends with a coverage report: the minimum number of distinct circles visiting
 any 12×8 cell, and a list of any under-visited cells (short durations naturally
@@ -78,9 +81,12 @@ uv run --with pygame generate_tracking_stimulus --color blue --step-duration 0.5
 generator, plus <code>STIM_TRACK_RADIUS_PX</code> (target circle size, default 36 px) and
 <code>STIM_TRACK_OUTPUT_PREFIX</code>.</p>
 <h3>Outputs</h3>
+<p>Written to <code>stim-generate/generated_movies/stimtrack/</code>, with the same
+UUIDv7 naming as the five-circle generator (JSON matches the video name except the
+extension):</p>
 <ul>
-<li><code>tracking_grid_yellow_60s.mp4</code> — the tracking stimulus video.</li>
-<li><code>tracking_grid_yellow_60s_0p25s.json</code> — per timepoint: <code>time_s</code>,
+<li><code>tracking_grid_yellow_60s_0198c7a2b7c07c60b1f2e3a4b5c6d7e8.mp4</code> — the tracking stimulus video.</li>
+<li><code>tracking_grid_yellow_60s_0198c7a2b7c07c60b1f2e3a4b5c6d7e8.json</code> — per timepoint: <code>time_s</code>,
 <code>frame</code>, the target's <code>col</code>/<code>row</code> grid cell, and its exact
 <code>x</code>/<code>y</code> in pixels. Load it in the fusion page's ground-truth mode like
 any other stimulus JSON.</li>

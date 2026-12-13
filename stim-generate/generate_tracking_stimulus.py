@@ -6,6 +6,7 @@ import random
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 
@@ -116,6 +117,17 @@ CELL_W = WIDTH / GRID_COLS
 CELL_H = HEIGHT / GRID_ROWS
 
 
+def _uuid7_hex() -> str:
+    """UUIDv7 (.hex form, no hyphens) per RFC 9562: 48-bit unix-ms timestamp,
+    version 7, variant 10, random bits. Unique per run so batch generation
+    never collides or overwrites."""
+    ts_ms = time.time_ns() // 1_000_000 & ((1 << 48) - 1)
+    rand_a = int.from_bytes(os.urandom(2), "big") & 0x0FFF
+    rand_b = int.from_bytes(os.urandom(8), "big") & 0x3FFFFFFFFFFFFFFF
+    value = (ts_ms << 80) | (0x7 << 76) | (rand_a << 64) | (0b10 << 62) | rand_b
+    return f"{value:032x}"
+
+
 def cell_center(col: int, row: int) -> tuple[float, float]:
     return (col + 0.5) * CELL_W, (row + 0.5) * CELL_H
 
@@ -183,9 +195,11 @@ def main():
     total_steps = int(math.ceil(duration_s / step_s))
     path = build_path(total_steps + 1, seed)
 
-    interval_tag = str(SAMPLE_INTERVAL_S).replace(".", "p")
-    out_mp4 = str(SCRIPT_DIR / f"{OUT_PREFIX}_{args.color}_{duration_s:g}s.mp4")
-    out_json = str(SCRIPT_DIR / f"{OUT_PREFIX}_{args.color}_{duration_s:g}s_{interval_tag}s.json")
+    out_dir = SCRIPT_DIR / "generated_movies" / "stimtrack"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_uid = _uuid7_hex()
+    out_mp4 = str(out_dir / f"{OUT_PREFIX}_{args.color}_{duration_s:g}s_{out_uid}.mp4")
+    out_json = str(out_dir / f"{OUT_PREFIX}_{args.color}_{duration_s:g}s_{out_uid}.json")
 
     surface = pygame.Surface((WIDTH, HEIGHT))
 

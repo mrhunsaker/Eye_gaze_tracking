@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 
@@ -141,14 +142,25 @@ CIRCLES = _parse_circles(
     RADIUS_PX,
 )
 
+def _uuid7_hex() -> str:
+    """UUIDv7 (.hex form, no hyphens) per RFC 9562: 48-bit unix-ms timestamp,
+    version 7, variant 10, random bits. Unique per run so batch generation
+    never collides or overwrites."""
+    ts_ms = time.time_ns() // 1_000_000 & ((1 << 48) - 1)
+    rand_a = int.from_bytes(os.urandom(2), "big") & 0x0FFF
+    rand_b = int.from_bytes(os.urandom(8), "big") & 0x3FFFFFFFFFFFFFFF
+    value = (ts_ms << 80) | (0x7 << 76) | (rand_a << 64) | (0b10 << 62) | rand_b
+    return f"{value:032x}"
+
+
 OUT_PREFIX = _cfg("STIM_OUTPUT_PREFIX", "visual_field_5circles")
 CRF = _cfg("STIM_CRF", 18, int)
 FFMPEG_PRESET = _cfg("STIM_PRESET", "medium")
-_INTERVAL_TAG = str(SAMPLE_INTERVAL_S).replace(".", "p")
-_OUT_DIR = SCRIPT_DIR
-OUT_MP4 = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s.mp4")
-OUT_JSON = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_{_INTERVAL_TAG}s.json")
-OUT_CSV = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_frames.csv")
+_OUT_DIR = SCRIPT_DIR / "generated_movies" / "5circle"
+_OUTPUT_UID = _uuid7_hex()
+OUT_MP4 = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_{_OUTPUT_UID}.mp4")
+OUT_JSON = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_{_OUTPUT_UID}.json")
+OUT_CSV = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_{_OUTPUT_UID}_frames.csv")
 
 # Keep margins small so circles reach far-left, far-right, top, bottom, and corners
 MARGIN_X = _cfg("STIM_MARGIN_X", 28, int)
@@ -248,6 +260,7 @@ def record_grid_visit(circle_idx: int, x: float, y: float) -> None:
 
 
 def main():
+    Path(OUT_MP4).parent.mkdir(parents=True, exist_ok=True)
     surface = pygame.Surface((WIDTH, HEIGHT))
 
     ffmpeg_cmd = [
