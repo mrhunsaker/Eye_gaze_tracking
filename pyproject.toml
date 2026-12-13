@@ -1,10 +1,27 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
 name = "eye-gaze-tracking-llm"
 version = "0.1.0"
-description = "Eye Gaze Study: browser-based gaze screening served by serve.py; packaged for Windows with PyInstaller"
+description = "Eye Gaze Study: browser-based gaze screening served by serve.py; stimulus generators and Windows packaging"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = []
 
+[project.scripts]
+serve = "serve:main"
+generate_stimulus = "generate_stimulus:main"
+generate_tracking_stimulus = "generate_tracking_stimulus:main"
+
 [dependency-groups]
 build = ["pyinstaller>=6.10"]
+
+[tool.hatch.build.targets.wheel]
+include = [
+    "serve.py",
+    "main.py",
+    "generate_stimulus.py",
+    "generate_tracking_stimulus.py",
+]

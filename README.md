@@ -77,7 +77,8 @@ serve over `localhost` or HTTPS — GitHub Pages works directly.
 
 ```bash
 cp .env.template .env      # then add your API key(s)
-uv run serve.py            # http://127.0.0.1:8000 — isolated env, zero dependencies
+uv run serve               # http://127.0.0.1:8000 — entry point from pyproject
+uv run serve.py            # same result, runs the file directly
 uv run serve.py --open     # same, plus opens the browser
 ```
 
@@ -144,18 +145,52 @@ docs at the site root.
 
 ## Stimulus generation
 
-[`stim-generate/`](stim-generate/) contains a pygame + ffmpeg generator that renders the
-controlled **5-circle visual-field stimulus** (`visual_field_5circles_60s.mp4`, 1920×1080,
-60 fps, 60 s): five colored circles sweeping the far edges, corners, and full screen to
-probe the entire visual field. Alongside the video it writes:
+[`stim-generate/`](stim-generate/) contains two pygame + ffmpeg generators. Both check for
+**ffmpeg on your PATH first** — before loading anything else — and offer a one-keypress
+install (`winget`/`brew`/`apt`) if it is missing.
+
+Full details for both generators, including every option and the JSON formats, live in the
+[stimulus generation docs](https://mrhunsaker.github.io/Eye_gaze_tracking/stimulus.html).
+
+### 1 · Five-circle visual-field movie (`generate_stimulus.py`)
+
+Renders the controlled **5-circle visual-field stimulus** (`visual_field_5circles_60s.mp4`,
+1920×1080, 60 fps, 60 s): five colored circles sweeping the far edges, corners, and full
+screen to probe the entire visual field. Circles are drawn at a **132 px diameter** by
+default (`STIM_RADIUS_PX=66`, 3× the original 44 px) so they are easy to see and to
+gaze-localize on a laptop webcam. Alongside the video it writes:
 
 - `visual_field_5circles_60s_0p25s.json` — **ground truth**: every circle's exact pixel
   position every **0.25 s** (plus `circle_radius_px`), used directly by the fusion page;
 - `visual_field_5circles_60s_frames.csv` — per-frame coordinates for all five circles.
 
 ```bash
-uv run --with pygame python stim-generate/generate_stimulus.py   # needs ffmpeg on PATH
+uv run --with pygame generate_stimulus                 # entry point
+uv run --with pygame python stim-generate/generate_stimulus.py   # run the file directly
 ```
+
+### 2 · Tracking-grid movie (`generate_tracking_stimulus.py`)
+
+For students not yet ready for fluid motion: **96 light-grey circles fill a 12×8 grid**, and
+one bright target circle **hops cell to cell — one movement per second** by default, no
+gliding. The target's path is a seeded random walk (same seed → same video, so sessions are
+comparable). The JSON records the colored circle's location at every timepoint; the other
+95 circles are just visual reference points.
+
+```bash
+uv run --with pygame generate_tracking_stimulus --color yellow        # or: --tracking yellow
+uv run --with pygame generate_tracking_stimulus --color blue --step-duration 0.5 --duration 30
+```
+
+| Flag | .env fallback | Default | Meaning |
+| --- | --- | --- | --- |
+| `--color` (alias `--tracking`) | `STIM_TRACK_COLOR` | `yellow` | Bright target color: red, green, blue, orange, yellow |
+| `--step-duration` | `STIM_TRACK_STEP_S` | `1.0` | Seconds per grid step (1 movement per this many seconds) |
+| `--duration` | `STIM_DURATION_S` | `60` | Video length in seconds |
+| `--seed` | `STIM_TRACK_SEED` | `7` | Random-walk seed; same seed = same path |
+
+Fluid (interpolated) motion is deliberately not implemented yet; it can be added later as
+an opt-in flag without changing the JSON format.
 
 Because object positions are known exactly from the JSON, you never need to record the
 screen during a session: fusion binds gaze to the generator's coordinates, and the screen
@@ -204,7 +239,7 @@ Everything below is optional.
 | `ANTHROPIC_MODEL` | `claude-3-5-sonnet-latest` | Model override |
 | `GEMINI_MODEL` | `gemini-2.0-flash` | Model override |
 
-**Stimulus generation** (`STIM_*`, read by `stim-generate/generate_stimulus.py`):
+**Stimulus generation** (`STIM_*`, read by both generators in `stim-generate/`):
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -213,7 +248,7 @@ Everything below is optional.
 | `STIM_FPS` | `60` | Video frame rate |
 | `STIM_DURATION_S` | `60` | Video duration in seconds |
 | `STIM_SAMPLE_INTERVAL_S` | `0.25` | Ground-truth JSON bin size (fusion interpolates between bins) |
-| `STIM_RADIUS_PX` | `22` | Circle radius; also the on-object hit-test radius in fusion |
+| `STIM_RADIUS_PX` | `66` | Circle radius (132 px diameter, 3× the original 44 px); also the on-object hit-test radius in fusion |
 | `STIM_MARGIN_X` | `28` | Horizontal margin circles can reach (px) |
 | `STIM_MARGIN_Y` | `28` | Vertical margin circles can reach (px) |
 | `STIM_CIRCLES` | 5 defaults above | `color:mode` pairs, 1–8 entries |
@@ -221,6 +256,15 @@ Everything below is optional.
 | `STIM_CRF` | `18` | ffmpeg libx264 quality (lower = better/larger) |
 | `STIM_PRESET` | `medium` | ffmpeg libx264 preset |
 
+**Tracking stimulus** (`STIM_TRACK_*`, read by `stim-generate/generate_tracking_stimulus.py`; CLI flags `--color`/`--tracking`, `--step-duration`, `--duration`, `--seed` override these):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `STIM_TRACK_STEP_S` | `1.0` | Seconds per grid step (1 movement per this many seconds) |
+| `STIM_TRACK_COLOR` | `yellow` | Bright target color (CLI `--color`/`--tracking` overrides) |
+| `STIM_TRACK_RADIUS_PX` | `36` | Target circle radius in px |
+| `STIM_TRACK_SEED` | `7` | Random-walk seed (same seed = same path) |
+| `STIM_TRACK_OUTPUT_PREFIX` | `tracking_grid` | Output file-name prefix |
 **In-app options** (per page, saved with the session): engine choice and frame stride
 (sensitivity), dropout interpolation limit, calibration on/off, screen capture on/off,
 VLM frame interval and confidence threshold on the refine page, fusion radius override and
@@ -248,6 +292,7 @@ Full documentation publishes to GitHub Pages:
 | --- | --- |
 | [Home](https://mrhunsaker.github.io/Eye_gaze_tracking/) | Overview and quick links |
 | [Quick start](https://mrhunsaker.github.io/Eye_gaze_tracking/quickstart.html) | Setup, uv, first session in 5 minutes |
+| [Stimulus generation](https://mrhunsaker.github.io/Eye_gaze_tracking/stimulus.html) | Both generators: five-circle visual-field movie and tracking-grid movie |
 | [Recording guide](https://mrhunsaker.github.io/Eye_gaze_tracking/recording.html) | Calibration, synchronized capture, screen capture |
 | [Analysis guide](https://mrhunsaker.github.io/Eye_gaze_tracking/analysis.html) | Both engines, sensitivity controls, heat maps, gap report |
 | [Refinement guide](https://mrhunsaker.github.io/Eye_gaze_tracking/refine.html) | LLM verification, consensus file, blind-spot plot |
@@ -272,7 +317,9 @@ app/
   js/plots.js       Timeline plot, heat map + zone accumulation, gap analysis
   js/llm.js         Provider adapters (OpenRouter/OpenAI/Anthropic/Gemini), prompts, ground-truth + LLM fusion scoring
   js/refine.js      Refinement prompt, consensus engine (correction field + gap fill), coverage plot
-stim-generate/      Stimulus generator: 5-circle video + 0.25 s ground-truth JSON
+stim-generate/      Stimulus generators: 5-circle visual-field video + tracking-grid video (0.25 s ground-truth JSONs)
+generate_stimulus.py            Entry-point shim: `uv run generate_stimulus` runs stim-generate/generate_stimulus.py
+generate_tracking_stimulus.py   Entry-point shim: `uv run generate_tracking_stimulus`
 serve.py            Zero-dependency static server; run with `uv run serve.py`
 packaging/          Windows executable build (PyInstaller spec, icon, build_windows.bat)
 docs/               Documentation site (published to GitHub Pages)

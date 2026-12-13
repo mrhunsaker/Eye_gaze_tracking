@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stimulus generation — Eye Gaze Study</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site"><h1>Eye Gaze Study</h1><p>Stimulus generation — build the videos and their ground-truth JSON</p></header>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html" class=active>Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a><a class="app" href="/app/index.html">Launch app &#8599;</a></nav>
+<main>
+
+<div class="card">
+<h2>Before you start: ffmpeg</h2>
+<p>Both generators encode with <b>ffmpeg</b>. The very first thing each generator does —
+before loading anything else — is check for <code>ffmpeg</code> on your <code>PATH</code>.
+If it is missing you are offered a one-keypress install (<code>winget</code> on Windows,
+<code>brew</code> on macOS, <code>apt</code> on Linux) or given the commands to run yourself.
+Nothing is downloaded until you confirm, and a generator that cannot find ffmpeg never
+starts rendering.</p>
+</div>
+
+<div class="card">
+<h2>Section 1 — Five-circle visual-field movie (generate_stimulus.py)</h2>
+<p>The default stimulus for screening sessions: five bright circles sweep the screen with
+deliberately edge- and corner-biased trajectories, so every region of a 12×8 grid is visited
+by at least two distinct circles within the default 60 s. Every object's exact position is
+logged at 0.25 s bins — this JSON is the ground truth the fusion page scores gaze against,
+so screen capture is never needed.</p>
+<h3>Run it</h3>
+<pre><code>uv run --with pygame generate_stimulus
+# or run the file directly:
+uv run --with pygame python stim-generate/generate_stimulus.py</code></pre>
+<h3>Options</h3>
+<p>All options are <code>STIM_*</code> variables in <code>.env</code> (see
+<code>.env.template</code>): canvas size, fps, duration, JSON bin size, margins, circle
+colors/trajectories (<code>STIM_CIRCLES=red:perimeter_cw,…</code>), output prefix, and
+encoding quality. Key default: circles are drawn at a <b>132 px diameter</b>
+(<code>STIM_RADIUS_PX=66</code>, 3× the original 44 px) so they are easy to see and to
+gaze-localize on a laptop webcam.</p>
+<h3>Outputs (written to <code>stim-generate/</code>)</h3>
+<ul>
+<li><code>visual_field_5circles_60s.mp4</code> — the stimulus video to play in the recorder.</li>
+<li><code>visual_field_5circles_60s_0p25s.json</code> — ground truth: every circle's exact x/y at each 0.25 s bin.</li>
+<li><code>visual_field_5circles_60s_frames.csv</code> — per-frame positions for custom analysis.</li>
+</ul>
+<p>The script ends with a coverage report: the minimum number of distinct circles visiting
+any 12×8 cell, and a list of any under-visited cells (short durations naturally
+under-visit).</p>
+</div>
+
+<div class="card">
+<h2>Section 2 — Tracking-grid movie (generate_tracking_stimulus.py)</h2>
+<p>A simpler stimulus for students who are not ready for fluid motion: <b>96 light-grey
+circles fill a 12×8 grid</b>, and one bright target circle <b>hops cell to cell</b> — one
+movement per second by default, no gliding. The target's grid path is a seeded random walk
+(same seed → same video, so sessions are comparable), and the JSON records exactly where the
+colored circle was at every timepoint. The other 95 circles are just consistent reference
+points and are not in the JSON.</p>
+<h3>Run it</h3>
+<pre><code>uv run --with pygame generate_tracking_stimulus --color yellow
+# equivalent long form:
+uv run --with pygame generate_tracking_stimulus --tracking yellow
+
+# faster steps, custom length:
+uv run --with pygame generate_tracking_stimulus --color blue --step-duration 0.5 --duration 30</code></pre>
+<h3>Options</h3>
+<table>
+<tr><th>CLI flag</th><th>.env fallback</th><th>Default</th><th>What it does</th></tr>
+<tr><td><code>--color</code> (alias <code>--tracking</code>)</td><td><code>STIM_TRACK_COLOR</code></td><td>yellow</td><td>Bright target color: red, green, blue, orange, or yellow.</td></tr>
+<tr><td><code>--step-duration</code></td><td><code>STIM_TRACK_STEP_S</code></td><td>1.0</td><td>Seconds per grid step — 1 movement per this many seconds. Lower = faster, higher = slower.</td></tr>
+<tr><td><code>--duration</code></td><td><code>STIM_DURATION_S</code></td><td>60</td><td>Video length in seconds.</td></tr>
+<tr><td><code>--seed</code></td><td><code>STIM_TRACK_SEED</code></td><td>7</td><td>Random-walk seed; the same seed produces the identical path.</td></tr>
+</table>
+<p>Shared settings (<code>STIM_WIDTH/HEIGHT/FPS</code>, <code>STIM_SAMPLE_INTERVAL_S</code>,
+<code>STIM_CRF/PRESET</code>) come from the same <code>.env</code> as the five-circle
+generator, plus <code>STIM_TRACK_RADIUS_PX</code> (target circle size, default 36 px) and
+<code>STIM_TRACK_OUTPUT_PREFIX</code>.</p>
+<h3>Outputs</h3>
+<ul>
+<li><code>tracking_grid_yellow_60s.mp4</code> — the tracking stimulus video.</li>
+<li><code>tracking_grid_yellow_60s_0p25s.json</code> — per timepoint: <code>time_s</code>,
+<code>frame</code>, the target's <code>col</code>/<code>row</code> grid cell, and its exact
+<code>x</code>/<code>y</code> in pixels. Load it in the fusion page's ground-truth mode like
+any other stimulus JSON.</li>
+</ul>
+<p class="hint">Fluid (smoothly interpolated) motion is deliberately not implemented yet;
+step-wise jumps only. A fluid mode can be added later as an opt-in flag without changing
+the JSON format.</p>
+</div>
+
+<div class="card">
+<h2>Which generator when?</h2>
+<table>
+<tr><th></th><th>Five-circle movie</th><th>Tracking grid</th></tr>
+<tr><td>Motion</td><td>Continuous fluid trajectories</td><td>One discrete jump per second</td></tr>
+<tr><td>Best for</td><td>Visual-field screening; perimeter/corner coverage; students comfortable with motion</td><td>Attention/tracking questions; students who lose track of fast motion</td></tr>
+<tr><td>Ground truth</td><td>All 5 circles at 0.25 s bins</td><td>The one colored target at 0.25 s bins</td></tr>
+<tr><td>Fusion scoring</td><td>Per-object tracking, re-appearance events</td><td>Did the student look at the target cell; follow latency between jumps</td></tr>
+</table>
+</div>
+
+</main>
+<footer class="site">Eye Gaze Study · Apache-2.0 · <a href="https://github.com/mrhunsaker/Eye_gaze_tracking">source on GitHub</a> · app runs entirely in your browser</footer>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 Generates a controlled **60-second** (`1920x1080`, `60 fps`) H.264 MP4 stimulus video (`visual_field_5circles_60s.mp4`) featuring five colored circles (**red**, **orange**, **yellow**, **green**, and **blue**) with trajectories focused on the far-left, far-right, top, bottom edges, and all four corners while covering the full screen. It also writes a **0.25-second JSON coordinate log** (`visual_field_5circles_60s_0p25s.json`) and a **per-frame CSV log** (`visual_field_5circles_60s_frames.csv`).
 
-The JSON log is the ground truth used by the fusion page (`app/fusion.html`): gaze samples are bound directly to object positions from this file, so the screen never needs to be recorded. Each circle is `22 px` in radius; the radius is written into the JSON as `circle_radius_px` so bounding boxes can be derived automatically.
+The JSON log is the ground truth used by the fusion page (`app/fusion.html`): gaze samples are bound directly to object positions from this file, so the screen never needs to be recorded. Each circle is `66 px` in radius (a 132 px diameter, 3x the original 44 px); the radius is written into the JSON as `circle_radius_px` so bounding boxes can be derived automatically.
 
 ## Prerequisites
 
@@ -41,7 +41,7 @@ settings.
 | `STIM_FPS` | `60` | Video frame rate |
 | `STIM_DURATION_S` | `60` | Video duration in seconds |
 | `STIM_SAMPLE_INTERVAL_S` | `0.25` | Ground-truth JSON bin size (seconds) |
-| `STIM_RADIUS_PX` | `22` | Circle radius (also written to the JSON as `circle_radius_px`) |
+| `STIM_RADIUS_PX` | `66` | Circle radius (also written to the JSON as `circle_radius_px`) |
 | `STIM_MARGIN_X` / `STIM_MARGIN_Y` | `28` / `28` | Margins the circles can reach (px) |
 | `STIM_CIRCLES` | `red:perimeter_cw,orange:corners_and_edges,yellow:extremes_sweep,green:perimeter_ccw,blue:lissajous_borders` | Comma-separated `color:mode` entries (1–8). Colors: red, orange, yellow, green, blue, white, magenta, cyan, purple. Modes: `perimeter_cw`, `corners_and_edges`, `extremes_sweep`, `perimeter_ccw`, `lissajous_borders` |
 | `STIM_OUTPUT_PREFIX` | `visual_field_5circles` | Output file-name prefix |

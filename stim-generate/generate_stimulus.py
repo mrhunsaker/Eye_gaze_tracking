@@ -2,8 +2,47 @@ import csv
 import json
 import math
 import os
+import shutil
 import subprocess
+import sys
 from pathlib import Path
+
+
+def require_ffmpeg() -> None:
+    """First step of every stimulus generation: make sure ffmpeg exists.
+
+    Checked before anything else (even before pygame loads) so a missing
+    encoder fails fast with install instructions instead of after rendering.
+    """
+    if shutil.which("ffmpeg"):
+        return
+    print("ffmpeg was not found on your PATH; it is required to encode the stimulus video.")
+    print("Install it with one of these, then reopen your terminal and rerun this command:")
+    print("  Windows (PowerShell): winget install --id Gyan.FFmpeg   (or: choco install ffmpeg)")
+    print("  macOS:                brew install ffmpeg")
+    print("  Debian/Ubuntu:        sudo apt install ffmpeg")
+    try:
+        reply = input("Try installing ffmpeg now? [y/N] ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        reply = ""
+    if reply == "y":
+        if sys.platform.startswith("win"):
+            cmd = ["winget", "install", "--id", "Gyan.FFmpeg",
+                   "--accept-source-agreements", "--accept-package-agreements"]
+        elif sys.platform == "darwin":
+            cmd = ["brew", "install", "ffmpeg"]
+        else:
+            cmd = ["sudo", "apt", "install", "-y", "ffmpeg"]
+        print("Running:", " ".join(cmd))
+        rc = subprocess.call(cmd)
+        if rc == 0 and shutil.which("ffmpeg"):
+            print("ffmpeg installed successfully.")
+            return
+        print(f"Automatic install did not succeed (exit code {rc}); install ffmpeg manually and rerun.")
+    sys.exit(1)
+
+
+require_ffmpeg()
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 import pygame
@@ -50,8 +89,10 @@ DURATION_S = _cfg("STIM_DURATION_S", 60.0, float)
 SAMPLE_INTERVAL_S = _cfg("STIM_SAMPLE_INTERVAL_S", 0.25, float)
 
 # Circle radius in px; also written to the JSON so the fusion page can derive
-# exact object bounding boxes without asking the user.
-RADIUS_PX = _cfg("STIM_RADIUS_PX", 22, int)
+# exact object bounding boxes without asking the user. Default is a 132 px
+# diameter (3x the original 44 px) so the circles are easy to see and to
+# gaze-localize on a laptop webcam.
+RADIUS_PX = _cfg("STIM_RADIUS_PX", 66, int)
 
 TOTAL_FRAMES = int(FPS * DURATION_S)
 
@@ -206,103 +247,108 @@ def record_grid_visit(circle_idx: int, x: float, y: float) -> None:
     cell_visitors[row][col].add(circle_idx)
 
 
-surface = pygame.Surface((WIDTH, HEIGHT))
+def main():
+    surface = pygame.Surface((WIDTH, HEIGHT))
 
-ffmpeg_cmd = [
-    "ffmpeg",
-    "-y",
-    "-f", "rawvideo",
-    "-vcodec", "rawvideo",
-    "-s", f"{WIDTH}x{HEIGHT}",
-    "-pix_fmt", "rgb24",
-    "-r", str(FPS),
-    "-i", "-",
-    "-c:v", "libx264",
-    "-preset", FFMPEG_PRESET,
-    "-crf", str(CRF),
-    "-pix_fmt", "yuv420p",
-    OUT_MP4,
-]
+    ffmpeg_cmd = [
+        "ffmpeg",
+        "-y",
+        "-f", "rawvideo",
+        "-vcodec", "rawvideo",
+        "-s", f"{WIDTH}x{HEIGHT}",
+        "-pix_fmt", "rgb24",
+        "-r", str(FPS),
+        "-i", "-",
+        "-c:v", "libx264",
+        "-preset", FFMPEG_PRESET,
+        "-crf", str(CRF),
+        "-pix_fmt", "yuv420p",
+        OUT_MP4,
+    ]
 
-proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE)
+    proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE)
 
-# Build exact sample timestamps: 0.0, SAMPLE_INTERVAL_S, 2*SAMPLE_INTERVAL_S, ..., DURATION_S
-num_sample_steps = int(round(DURATION_S / SAMPLE_INTERVAL_S))
-samples = []
-for step in range(num_sample_steps + 1):
-    t_sample = round(step * SAMPLE_INTERVAL_S, 3)
-    frame_sample = min(TOTAL_FRAMES - 1, int(round(t_sample * FPS)))
-    circles_map = {}
-    for idx, (name, _, _, phase, mode) in enumerate(CIRCLES):
-        sx, sy = circle_position(idx, mode, phase, t_sample)
-        circles_map[name] = {"x": round(sx, 2), "y": round(sy, 2)}
-    samples.append({
-        "time_s": t_sample,
-        "frame": frame_sample,
-        "circles": circles_map,
-    })
+    # Build exact sample timestamps: 0.0, SAMPLE_INTERVAL_S, 2*SAMPLE_INTERVAL_S, ..., DURATION_S
+    num_sample_steps = int(round(DURATION_S / SAMPLE_INTERVAL_S))
+    samples = []
+    for step in range(num_sample_steps + 1):
+        t_sample = round(step * SAMPLE_INTERVAL_S, 3)
+        frame_sample = min(TOTAL_FRAMES - 1, int(round(t_sample * FPS)))
+        circles_map = {}
+        for idx, (name, _, _, phase, mode) in enumerate(CIRCLES):
+            sx, sy = circle_position(idx, mode, phase, t_sample)
+            circles_map[name] = {"x": round(sx, 2), "y": round(sy, 2)}
+        samples.append({
+            "time_s": t_sample,
+            "frame": frame_sample,
+            "circles": circles_map,
+        })
 
-csv_header = ["frame", "time_s"]
-for name, _, _, _, _ in CIRCLES:
-    csv_header.extend([f"{name}_x", f"{name}_y"])
+    csv_header = ["frame", "time_s"]
+    for name, _, _, _, _ in CIRCLES:
+        csv_header.extend([f"{name}_x", f"{name}_y"])
 
-with open(OUT_CSV, "w", newline="") as f_csv:
-    csv_writer = csv.writer(f_csv)
-    csv_writer.writerow(csv_header)
+    with open(OUT_CSV, "w", newline="") as f_csv:
+        csv_writer = csv.writer(f_csv)
+        csv_writer.writerow(csv_header)
 
-    for frame in range(TOTAL_FRAMES):
-        t = frame / FPS
-        surface.fill((22, 22, 26))
+        for frame in range(TOTAL_FRAMES):
+            t = frame / FPS
+            surface.fill((22, 22, 26))
 
-        # Subtle center fixation cross
-        icx, icy = int(CX), int(CY)
-        pygame.draw.line(surface, (105, 105, 115), (icx - 10, icy), (icx + 10, icy), 2)
-        pygame.draw.line(surface, (105, 105, 115), (icx, icy - 10), (icx, icy + 10), 2)
+            # Subtle center fixation cross
+            icx, icy = int(CX), int(CY)
+            pygame.draw.line(surface, (105, 105, 115), (icx - 10, icy), (icx + 10, icy), 2)
+            pygame.draw.line(surface, (105, 105, 115), (icx, icy - 10), (icx, icy + 10), 2)
 
-        csv_row = [frame, round(t, 6)]
+            csv_row = [frame, round(t, 6)]
 
-        for idx, (name, color, radius, phase, mode) in enumerate(CIRCLES):
-            x, y = circle_position(idx, mode, phase, t)
-            record_grid_visit(idx, x, y)
-            pygame.draw.circle(surface, color, (int(round(x)), int(round(y))), radius)
-            csv_row.extend([round(x, 2), round(y, 2)])
+            for idx, (name, color, radius, phase, mode) in enumerate(CIRCLES):
+                x, y = circle_position(idx, mode, phase, t)
+                record_grid_visit(idx, x, y)
+                pygame.draw.circle(surface, color, (int(round(x)), int(round(y))), radius)
+                csv_row.extend([round(x, 2), round(y, 2)])
 
-        proc.stdin.write(pygame.image.tostring(surface, "RGB"))
-        csv_writer.writerow(csv_row)
+            proc.stdin.write(pygame.image.tostring(surface, "RGB"))
+            csv_writer.writerow(csv_row)
 
-proc.stdin.close()
-rc = proc.wait()
-pygame.quit()
+    proc.stdin.close()
+    rc = proc.wait()
+    pygame.quit()
 
-if rc != 0:
-    raise RuntimeError(f"ffmpeg exited with code {rc}")
+    if rc != 0:
+        raise RuntimeError(f"ffmpeg exited with code {rc}")
 
-json_payload = {
-    "video_file": Path(OUT_MP4).name,
-    "width": WIDTH,
-    "height": HEIGHT,
-    "fps": FPS,
-    "duration_s": DURATION_S,
-    "sample_interval_s": SAMPLE_INTERVAL_S,
-    "circle_colors": [c[0] for c in CIRCLES],
-    "circle_radius_px": RADIUS_PX,
-    "samples": samples,
-}
+    json_payload = {
+        "video_file": Path(OUT_MP4).name,
+        "width": WIDTH,
+        "height": HEIGHT,
+        "fps": FPS,
+        "duration_s": DURATION_S,
+        "sample_interval_s": SAMPLE_INTERVAL_S,
+        "circle_colors": [c[0] for c in CIRCLES],
+        "circle_radius_px": RADIUS_PX,
+        "samples": samples,
+    }
 
-with open(OUT_JSON, "w", encoding="utf-8") as f_json:
-    json.dump(json_payload, f_json, indent=2)
+    with open(OUT_JSON, "w", encoding="utf-8") as f_json:
+        json.dump(json_payload, f_json, indent=2)
 
-min_visits = min(len(cell_visitors[r][c]) for r in range(GRID_ROWS) for c in range(GRID_COLS))
-under_visited = [
-    {"row": r, "col": c, "distinct_circles": len(cell_visitors[r][c])}
-    for r in range(GRID_ROWS)
-    for c in range(GRID_COLS)
-    if len(cell_visitors[r][c]) < 2
-]
+    min_visits = min(len(cell_visitors[r][c]) for r in range(GRID_ROWS) for c in range(GRID_COLS))
+    under_visited = [
+        {"row": r, "col": c, "distinct_circles": len(cell_visitors[r][c])}
+        for r in range(GRID_ROWS)
+        for c in range(GRID_COLS)
+        if len(cell_visitors[r][c]) < 2
+    ]
 
-print(f"Wrote video: {OUT_MP4}")
-print(f"Wrote JSON: {OUT_JSON} ({len(samples)} time points at {SAMPLE_INTERVAL_S}s from 0.0s to {DURATION_S}.0s)")
-print(f"Wrote frame CSV: {OUT_CSV}")
-print(f"Minimum distinct circles visiting any {GRID_COLS}x{GRID_ROWS} cell: {min_visits}")
-if under_visited:
-    print("Cells with fewer than 2 distinct circles:", under_visited)
+    print(f"Wrote video: {OUT_MP4}")
+    print(f"Wrote JSON: {OUT_JSON} ({len(samples)} time points at {SAMPLE_INTERVAL_S}s from 0.0s to {DURATION_S}.0s)")
+    print(f"Wrote frame CSV: {OUT_CSV}")
+    print(f"Minimum distinct circles visiting any {GRID_COLS}x{GRID_ROWS} cell: {min_visits}")
+    if under_visited:
+        print("Cells with fewer than 2 distinct circles:", under_visited)
+
+
+if __name__ == "__main__":
+    main()
