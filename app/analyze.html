@@ -21,7 +21,7 @@
 <main>
   <section class="card">
     <h2>1 · Load sessions</h2>
-    <p class="hint">Select the <code>.webm</code> recording(s) and matching <code>.session.json</code> file(s) downloaded in step 1. Load multiple sessions to build a cumulative heat map.</p>
+    <p class="hint">Select the <code>.webm</code> recording(s) and matching <code>.session.json</code> file(s) from step 1 — the local server saves them under <code>~/Documents/eye-gaze-tracking/&lt;session&gt;/</code>. Load multiple sessions to build a cumulative heat map.</p>
     <div class="row">
       <label class="field">Session files
         <input type="file" id="sessionFiles" multiple accept="video/webm,video/*,.json">
@@ -62,6 +62,7 @@
       <label class="field">Provider
         <select id="vlmProvider">
           <option value="openrouter" selected>OpenRouter (Kimi)</option>
+          <option value="ollama">Ollama (local)</option>
           <option value="openai">OpenAI (ChatGPT)</option>
           <option value="anthropic">Anthropic (Claude)</option>
           <option value="gemini">Google (Gemini)</option>
@@ -108,6 +109,7 @@
   Gaze coordinates are normalized to the presentation area: x from left (0) to right (1), y from top (0) to bottom (1).
 </footer>
 
+<script src="js/sessions.js"></script>
 <script src="js/gaze.js" type="module"></script>
 <script src="js/plots.js"></script>
 <script src="js/llm.js"></script>
@@ -200,6 +202,8 @@ async function analyzeSession(s, stride, speedThresh) {
     try { sessionMeta = JSON.parse(await s.sessionJson.text()); } catch (e) { sessionMeta = null; }
   }
   s.offsetVideoStartAfterRecMs = sessionMeta && sessionMeta.offsetVideoStartAfterRecMs != null ? sessionMeta.offsetVideoStartAfterRecMs : null;
+  s.sessionDir = sessionMeta && sessionMeta.session_dir ? sessionMeta.session_dir : null;
+  if (sessionMeta && sessionMeta.label) s.label = sessionMeta.label;
 
   let fit = null;
   let calPoints = sessionMeta && sessionMeta.calibration && sessionMeta.calibration.points;
@@ -278,7 +282,7 @@ function interpolateDropouts(raw, maxGapMs) {
 async function vlmAnalyzeSession(s, speedThresh) {
   const provider = Llm.PROVIDERS[$("vlmProvider").value];
   const key = $("vlmKey").value.trim();
-  if (!key) throw new Error("Enter an API key for the vision model");
+  if (!key && !provider.keyOptional) throw new Error("Enter an API key for the vision model");
   if ($("vlmRemember").checked) localStorage.setItem("gaze-llm-" + $("vlmProvider").value, key);
   const model = $("vlmModel").value.trim() || provider.defaultModel;
 
@@ -295,6 +299,8 @@ async function vlmAnalyzeSession(s, speedThresh) {
     try { sessionMeta = JSON.parse(await s.sessionJson.text()); } catch (e) { sessionMeta = null; }
   }
   s.offsetVideoStartAfterRecMs = sessionMeta && sessionMeta.offsetVideoStartAfterRecMs != null ? sessionMeta.offsetVideoStartAfterRecMs : null;
+  s.sessionDir = sessionMeta && sessionMeta.session_dir ? sessionMeta.session_dir : null;
+  if (sessionMeta && sessionMeta.label) s.label = sessionMeta.label;
   s.fit = null;
   s.calibrated = false;
 
@@ -431,7 +437,8 @@ $("exportGazeBtn").addEventListener("click", () => {
   for (const s of selected.samples) {
     rows.push([s.t, s.t - (selected.offsetVideoStartAfterRecMs || 0), s.x.toFixed(4), s.y.toFixed(4), s.face ? 1 : 0, s.zone || "", selected.engine || "landmarks"]);
   }
-  G.download(selected.label + ".gaze.csv", new Blob([toCsv(rows)], { type: "text/csv" }));
+  Sessions.save(selected.label + ".gaze.csv", new Blob([toCsv(rows)], { type: "text/csv" }), selected.sessionDir,
+    (msg) => { status($("timelineStatus"), selected.label + ": " + msg, "ok"); });
 });
 
 $("exportFixBtn").addEventListener("click", () => {
@@ -440,7 +447,8 @@ $("exportFixBtn").addEventListener("click", () => {
   for (const f of selected.fixations) {
     rows.push([f.t0, f.t1, f.t0 - (selected.offsetVideoStartAfterRecMs || 0), f.t1 - (selected.offsetVideoStartAfterRecMs || 0), f.x.toFixed(4), f.y.toFixed(4), Math.round(f.dur)]);
   }
-  G.download(selected.label + ".fixations.csv", new Blob([toCsv(rows)], { type: "text/csv" }));
+  Sessions.save(selected.label + ".fixations.csv", new Blob([toCsv(rows)], { type: "text/csv" }), selected.sessionDir,
+    (msg) => { status($("timelineStatus"), selected.label + ": " + msg, "ok"); });
 });
 
 function renderHeatmap() {
@@ -506,7 +514,8 @@ function renderHeatmap() {
 }
 
 $("exportHeatBtn").addEventListener("click", () => {
-  $("heatmap").toBlob((b) => G.download("cumulative-heatmap.png", b));
+  $("heatmap").toBlob((b) => Sessions.save("cumulative-heatmap.png", b, null,
+    (msg) => { $("gapNarrative").textContent = msg + "\n\n" + $("gapNarrative").textContent; }));
 });
 </script>
 </body>

@@ -68,6 +68,7 @@
   Webcam video and gaze data never leave this laptop. Only downscaled stimulus frames are sent to the vision LLM, and only when you run step 3 with an API key.
 </footer>
 
+<script src="js/sessions.js"></script>
 <script src="js/gaze.js" type="module"></script>
 <script type="module">
 const $ = (id) => document.getElementById(id);
@@ -320,11 +321,13 @@ function resetUi() {
 function onRecordingStopped() {
   recBlob = new Blob(recChunks, { type: recorder.mimeType || "video/webm" });
   if (screenChunks.length) stimBlob = new Blob(screenChunks, { type: screenRecorder.mimeType || "video/webm" });
-  const name = ($("sessionName").value.trim() || "session") + "-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "");
+  const label = Sessions.sanitize($("sessionName").value.trim()) || "session";
+  const name = label + "_" + Sessions.stamp();
   const session = {
     schema: 1,
     app: "eye-gaze-study",
     label: name,
+    session_dir: name,
     created: new Date().toISOString(),
     videoName: $("videoFile").files[0] ? $("videoFile").files[0].name : null,
     videoDurationSec: isFinite(stimVideo.duration) ? stimVideo.duration : null,
@@ -351,7 +354,18 @@ function onRecordingStopped() {
   mk("⬇ " + name + ".webm", recBlob, name + ".webm");
   mk("⬇ " + name + ".session.json", jsonBlob, name + ".session.json");
   if (stimBlob) mk("⬇ " + name + ".stimulus.webm", stimBlob, name + ".stimulus.webm");
-  status($("saveStatus"), "Session saved. Download the files, then run gaze analysis.", "ok");
+  status($("saveStatus"), "Saving session files…", "");
+  const files = [[name + ".webm", recBlob], [name + ".session.json", jsonBlob]];
+  if (stimBlob) files.push([name + ".stimulus.webm", stimBlob]);
+  Promise.all(files.map(([fname, blob]) => Sessions.save(fname, blob, name)))
+    .then((results) => {
+      const first = results[0];
+      if (first && first.saved) {
+        status($("saveStatus"), "Session saved to " + first.dir + " — open the analysis page and load these files. The ⬇ links above are an extra copy for the browser's Downloads folder if you want one.", "ok");
+      } else {
+        status($("saveStatus"), "Session files downloaded — the local save folder was unavailable. Open the analysis page and load these files.", "ok");
+      }
+    });
   resetUi();
 }
 

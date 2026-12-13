@@ -11,8 +11,8 @@ stimulus-timeline-cache.json
 cumulative-heatmap.png
 
 # Generated stimulus media (large); the ground-truth JSON can be committed
-stim-generate/*.mp4
-stim-generate/*_frames.csv
+stim-generate/generated_movies/**/*.mp4
+stim-generate/generated_movies/**/*.csv
 
 # Windows build artifacts
 build/

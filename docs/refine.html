@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>LLM verification of the landmark track — consensus gaze, blind spots, circle comparison</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html" class=active>Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a><a class="app" href="/app/index.html">Launch app ↗</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html" class=active>Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
 <main>
 
 <div class="card">
@@ -16,7 +16,8 @@
 <p>The landmark engine estimates gaze per frame, but fast head movement can disrupt MediaPipe:
 the face mesh flickers, calibration drifts, or the track jumps. The refinement pass sends
 sampled <b>webcam frames</b> to a vision LLM (Kimi via OpenRouter by default; OpenAI,
-Anthropic, or Gemini keys also work) and asks it to judge where the student is looking from
+Anthropic, or Gemini keys also work, and <b>Ollama</b> can run the pass fully locally on
+this laptop) and asks it to judge where the student is looking from
 <b>pupil position relative to the eye corners</b> plus <b>nose/head orientation</b> — a
 completely independent estimate. The two tracks are then compared and merged into a
 <b>consensus</b> file.</p>

@@ -70,16 +70,23 @@ beyond a static file host.
 
 ## Quick start
 
-Use Chrome or Edge on a laptop with a webcam. The webcam requires a secure context, so
-serve over `localhost` or HTTPS — GitHub Pages works directly.
+Use Chrome or Edge on a laptop with a webcam. The webcam requires a secure context, so the
+app is served over `localhost` by `serve.py` — by design it runs only on the laptop
+(`127.0.0.1`), never from a public site.
 
 ### Run locally with uv (recommended)
 
 ```bash
 cp .env.template .env      # then add your API key(s)
-uv run serve.py            # http://127.0.0.1:8000 — isolated env, zero dependencies
+uv run serve               # http://127.0.0.1:8000 — entry point from pyproject
+uv run serve.py            # same result, runs the file directly
 uv run serve.py --open     # same, plus opens the browser
+uv run serve.py 7911       # custom port (CLI wins over EYEGAZE_PORT in .env)
 ```
+
+Busy ports (Docker, other projects): set `EYEGAZE_PORT=7911` in `.env` (or the
+environment) to move off the defaults; if the preferred port is taken the server falls
+back through 8000–8010.
 
 Without uv, any static server works: `python3 serve.py` or `python3 -m http.server 8000`
 (the latter doesn't read `.env`; paste keys into the page instead).
@@ -113,12 +120,13 @@ rename it `.env`, and add your key — the console confirms what loaded. Close t
 window to stop. See [docs/windows-app.html](docs/windows-app.html) for build details,
 SmartScreen notes, and troubleshooting. The build must run on Windows (no cross-compiling).
 
-### Run from GitHub Pages
+### GitHub Pages (documentation only)
 
-Once Pages is enabled (Settings → Pages, or automatic via the included workflow), the app
-and the full documentation are served at
-**https://mrhunsaker.github.io/Eye_gaze_tracking/** — app at [`/app/`](https://mrhunsaker.github.io/Eye_gaze_tracking/app/),
-docs at the site root.
+Once Pages is enabled (Settings → Pages, or automatic via the included workflow), the full
+documentation is published at
+**https://mrhunsaker.github.io/Eye_gaze_tracking/**. The app itself is intentionally not
+runnable there — it needs the local server for `.env` keys and session saving, and only
+runs at `127.0.0.1`.
 
 ### Typical session
 
@@ -129,8 +137,11 @@ docs at the site root.
    **Record & play video** (the stimulus goes fullscreen automatically). Calibrate first
    only if you want screen-accurate coordinates; calibration also runs fullscreen and
    returns to the page afterward.
-3. **Save** — download the webcam `.webm`, the `.session.json`, and (if enabled) the
-   captured `.stimulus.webm`.
+3. **Save** — the webcam `.webm`, the `.session.json`, and (if enabled) the captured
+   `.stimulus.webm` are saved to a UTC-timestamped folder for the session:
+   `~/Documents/eye-gaze-tracking/<session_label>_%Y%m%d%H%M%S%f/` (subsecond precision
+   means batch sessions never overwrite each other). Download links are also shown as an
+   optional extra copy; move the base folder with `EYEGAZE_DATA_DIR` in `.env`.
 4. **Analyze** — load the files, pick an engine, run. Export gaze/fixation CSVs and the
    heat map.
 5. **Refine (optional, recommended)** — load the webcam `.webm`, session JSON, and gaze
@@ -144,18 +155,59 @@ docs at the site root.
 
 ## Stimulus generation
 
-[`stim-generate/`](stim-generate/) contains a pygame + ffmpeg generator that renders the
-controlled **5-circle visual-field stimulus** (`visual_field_5circles_60s.mp4`, 1920×1080,
-60 fps, 60 s): five colored circles sweeping the far edges, corners, and full screen to
-probe the entire visual field. Alongside the video it writes:
+[`stim-generate/`](stim-generate/) contains two pygame + ffmpeg generators. Both check for
+**ffmpeg on your PATH first** — before loading anything else — and offer a one-keypress
+install (`winget`/`brew`/`apt`) if it is missing.
 
-- `visual_field_5circles_60s_0p25s.json` — **ground truth**: every circle's exact pixel
+Full details for both generators, including every option and the JSON formats, live in the
+[stimulus generation docs](https://mrhunsaker.github.io/Eye_gaze_tracking/stimulus.html).
+
+### 1 · Five-circle visual-field movie (`generate_stimulus.py`)
+
+Renders the controlled **5-circle visual-field stimulus** (`visual_field_5circles_60s_<uuid7>.mp4`,
+1920×1080, 60 fps, 60 s): five colored circles sweeping the far edges, corners, and full
+screen to probe the entire visual field. Circles are drawn at a **132 px diameter** by
+default (`STIM_RADIUS_PX=66`, 3× the original 44 px) so they are easy to see and to
+gaze-localize on a laptop webcam. Every file is written to
+**`stim-generate/generated_movies/5circle/`** with a **UUIDv7 suffix** (`.hex` form, no
+hyphens) before the extension, so batch runs never collide or produce `(1)` copies — and
+the JSON keeps the same name as the video except the extension:
+
+- `visual_field_5circles_60s_<uuid7>.mp4` — the stimulus video to play in the recorder;
+- `visual_field_5circles_60s_<uuid7>.json` — **ground truth**: every circle's exact pixel
   position every **0.25 s** (plus `circle_radius_px`), used directly by the fusion page;
-- `visual_field_5circles_60s_frames.csv` — per-frame coordinates for all five circles.
+- `visual_field_5circles_60s_<uuid7>_frames.csv` — per-frame coordinates for all five circles.
 
 ```bash
-uv run --with pygame python stim-generate/generate_stimulus.py   # needs ffmpeg on PATH
+uv run --with pygame generate_stimulus                 # entry point
+uv run --with pygame python stim-generate/generate_stimulus.py   # run the file directly
 ```
+
+### 2 · Tracking-grid movie (`generate_tracking_stimulus.py`)
+
+For students not yet ready for fluid motion: **96 light-grey circles fill a 12×8 grid**, and
+one bright target circle **hops cell to cell — one movement per second** by default, no
+gliding. The target's path is a seeded random walk (same seed → same video, so sessions are
+comparable). The JSON records the colored circle's location at every timepoint; the other
+95 circles are just visual reference points. Outputs go to
+**`stim-generate/generated_movies/stimtrack/`** with the same **UUIDv7** naming as the
+five-circle generator: `tracking_grid_<color>_<duration>s_<uuid7>.mp4` and a matching
+`.json` (same name, different extension).
+
+```bash
+uv run --with pygame generate_tracking_stimulus --color yellow        # or: --tracking yellow
+uv run --with pygame generate_tracking_stimulus --color blue --step-duration 0.5 --duration 30
+```
+
+| Flag | .env fallback | Default | Meaning |
+| --- | --- | --- | --- |
+| `--color` (alias `--tracking`) | `STIM_TRACK_COLOR` | `yellow` | Bright target color: red, green, blue, orange, yellow |
+| `--step-duration` | `STIM_TRACK_STEP_S` | `1.0` | Seconds per grid step (1 movement per this many seconds) |
+| `--duration` | `STIM_DURATION_S` | `60` | Video length in seconds |
+| `--seed` | `STIM_TRACK_SEED` | `7` | Random-walk seed; same seed = same path |
+
+Fluid (interpolated) motion is deliberately not implemented yet; it can be added later as
+an opt-in flag without changing the JSON format.
 
 Because object positions are known exactly from the JSON, you never need to record the
 screen during a session: fusion binds gaze to the generator's coordinates, and the screen
@@ -165,8 +217,8 @@ Every generator setting is optional and configurable from `.env` — duration, f
 resolution, 0.25 s sample interval, circle radius, margins, the circle list
 (`color:mode` pairs, e.g. `STIM_CIRCLES=red:perimeter_cw,blue:lissajous_borders`), output
 file names, and ffmpeg quality. See [Configuration reference](#configuration-reference)
-for the full list; outputs are always written next to `generate_stimulus.py` with names
-derived from your duration and sample-interval settings.
+for the full list; outputs are always written to `stim-generate/generated_movies/` with a
+UUIDv7 suffix derived from the moment of generation.
 
 **Trajectory modes** (the `mode` in each `color:mode` pair — how that circle moves):
 
@@ -191,7 +243,22 @@ All configuration lives in `.env` (copy `.env.template`). Precedence: real envir
 variables → `stim-generate/.env` (generator only) → repo-root `.env` → built-in defaults.
 Everything below is optional.
 
+**Session saving** (how recordings and exports land on disk):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `EYEGAZE_DATA_DIR` | `~/Documents/eye-gaze-tracking` | Base folder the local server saves into. Each session gets one UTC-timestamped subfolder: `<session_label>_%Y%m%d%H%M%S%f` (year→seconds + microseconds), so batch sessions and repeated exports never overwrite each other. Recordings, session JSONs, and analysis exports are written there; when the local server is not available (GitHub Pages), files fall back to the browser's Downloads folder. |
+| `EYEGAZE_PORT` | `8000` | Preferred port for `serve.py` (a CLI port argument wins). Use e.g. `7911` when Docker or other projects already occupy 8000/8080; if the preferred port is busy, 8000–8010 are tried before giving up. |
+
 **LLM providers** (only the provider selected on the page is used; keys stay local):
+
+Ollama support: choose **Ollama (local)** on the analysis/refine/fusion pages to run the
+vision pass on your own laptop (nothing uploaded). Point it at your server with
+`OLLAMA_BASE_URL` (default `http://localhost:11434/v1`, Ollama's OpenAI-compatible
+endpoint), pick the model with `OLLAMA_MODEL` (default `qwen2.5vl:latest`), and raise
+`OLLAMA_TIMEOUT` if a big local model is slow. No API key unless your server has auth
+(`OLLAMA_API_KEY`). Because the app is served from `127.0.0.1`, open it via
+`http://localhost:<port>` or set `OLLAMA_ORIGINS=http://127.0.0.1:*` on the Ollama side.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -203,8 +270,12 @@ Everything below is optional.
 | `OPENAI_MODEL` | `gpt-4o-mini` | Model override |
 | `ANTHROPIC_MODEL` | `claude-3-5-sonnet-latest` | Model override |
 | `GEMINI_MODEL` | `gemini-2.0-flash` | Model override |
+| `OLLAMA_BASE_URL` | `http://localhost:11434/v1` | Ollama server (OpenAI-compatible endpoint) for the local provider |
+| `OLLAMA_MODEL` | `qwen2.5vl:latest` | Local vision model pulled into Ollama (e.g. `ollama pull qwen2.5vl`) |
+| `OLLAMA_TIMEOUT` | `1800` | Seconds before a local frame request is aborted |
+| `OLLAMA_API_KEY` | — | Only if your Ollama server has API auth enabled |
 
-**Stimulus generation** (`STIM_*`, read by `stim-generate/generate_stimulus.py`):
+**Stimulus generation** (`STIM_*`, read by both generators in `stim-generate/`):
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -213,14 +284,23 @@ Everything below is optional.
 | `STIM_FPS` | `60` | Video frame rate |
 | `STIM_DURATION_S` | `60` | Video duration in seconds |
 | `STIM_SAMPLE_INTERVAL_S` | `0.25` | Ground-truth JSON bin size (fusion interpolates between bins) |
-| `STIM_RADIUS_PX` | `22` | Circle radius; also the on-object hit-test radius in fusion |
+| `STIM_RADIUS_PX` | `66` | Circle radius (132 px diameter, 3× the original 44 px); also the on-object hit-test radius in fusion |
 | `STIM_MARGIN_X` | `28` | Horizontal margin circles can reach (px) |
 | `STIM_MARGIN_Y` | `28` | Vertical margin circles can reach (px) |
 | `STIM_CIRCLES` | 5 defaults above | `color:mode` pairs, 1–8 entries |
-| `STIM_OUTPUT_PREFIX` | `visual_field_5circles` | Output file name prefix |
+| `STIM_OUTPUT_PREFIX` | `visual_field_5circles` | Output file name prefix (written to `stim-generate/generated_movies/5circle/` with a UUIDv7 suffix; JSON matches the video name except the extension) |
 | `STIM_CRF` | `18` | ffmpeg libx264 quality (lower = better/larger) |
 | `STIM_PRESET` | `medium` | ffmpeg libx264 preset |
 
+**Tracking stimulus** (`STIM_TRACK_*`, read by `stim-generate/generate_tracking_stimulus.py`; CLI flags `--color`/`--tracking`, `--step-duration`, `--duration`, `--seed` override these):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `STIM_TRACK_STEP_S` | `1.0` | Seconds per grid step (1 movement per this many seconds) |
+| `STIM_TRACK_COLOR` | `yellow` | Bright target color (CLI `--color`/`--tracking` overrides) |
+| `STIM_TRACK_RADIUS_PX` | `36` | Target circle radius in px |
+| `STIM_TRACK_SEED` | `7` | Random-walk seed (same seed = same path) |
+| `STIM_TRACK_OUTPUT_PREFIX` | `tracking_grid` | Output file-name prefix (written to `stim-generate/generated_movies/stimtrack/` with a UUIDv7 suffix) |
 **In-app options** (per page, saved with the session): engine choice and frame stride
 (sensitivity), dropout interpolation limit, calibration on/off, screen capture on/off,
 VLM frame interval and confidence threshold on the refine page, fusion radius override and
@@ -248,6 +328,7 @@ Full documentation publishes to GitHub Pages:
 | --- | --- |
 | [Home](https://mrhunsaker.github.io/Eye_gaze_tracking/) | Overview and quick links |
 | [Quick start](https://mrhunsaker.github.io/Eye_gaze_tracking/quickstart.html) | Setup, uv, first session in 5 minutes |
+| [Stimulus generation](https://mrhunsaker.github.io/Eye_gaze_tracking/stimulus.html) | Both generators: five-circle visual-field movie and tracking-grid movie |
 | [Recording guide](https://mrhunsaker.github.io/Eye_gaze_tracking/recording.html) | Calibration, synchronized capture, screen capture |
 | [Analysis guide](https://mrhunsaker.github.io/Eye_gaze_tracking/analysis.html) | Both engines, sensitivity controls, heat maps, gap report |
 | [Refinement guide](https://mrhunsaker.github.io/Eye_gaze_tracking/refine.html) | LLM verification, consensus file, blind-spot plot |
@@ -270,9 +351,11 @@ app/
   fusion.html       Stimulus fusion (ground-truth JSON or vision LLM) and behavior scoring
   js/gaze.js        Face Landmarker loading, gaze features, calibration fit, scan loop, fixations
   js/plots.js       Timeline plot, heat map + zone accumulation, gap analysis
-  js/llm.js         Provider adapters (OpenRouter/OpenAI/Anthropic/Gemini), prompts, ground-truth + LLM fusion scoring
+  js/llm.js         Provider adapters (OpenRouter/OpenAI/Anthropic/Gemini/Ollama-local), prompts, ground-truth + LLM fusion scoring
   js/refine.js      Refinement prompt, consensus engine (correction field + gap fill), coverage plot
-stim-generate/      Stimulus generator: 5-circle video + 0.25 s ground-truth JSON
+stim-generate/      Stimulus generators: 5-circle visual-field video + tracking-grid video (0.25 s ground-truth JSONs); outputs land in stim-generate/generated_movies/{5circle,stimtrack}/ with UUIDv7 file names
+generate_stimulus.py            Entry-point shim: `uv run generate_stimulus` runs stim-generate/generate_stimulus.py
+generate_tracking_stimulus.py   Entry-point shim: `uv run generate_tracking_stimulus`
 serve.py            Zero-dependency static server; run with `uv run serve.py`
 packaging/          Windows executable build (PyInstaller spec, icon, build_windows.bat)
 docs/               Documentation site (published to GitHub Pages)

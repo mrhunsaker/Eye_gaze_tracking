@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>Every file the app reads and writes</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html" class=active>Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a><a class="app" href="/app/index.html">Launch app ↗</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html" class=active>Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
 <main>
 
 <div class="card">
@@ -16,7 +16,8 @@
 <table>
 <tr><th>Field</th><th>Type</th><th>Meaning</th></tr>
 <tr><td><code>schema</code></td><td>int</td><td>Format version (1).</td></tr>
-<tr><td><code>label</code>, <code>created</code></td><td>string</td><td>Session label and ISO timestamp.</td></tr>
+<tr><td><code>label</code>, <code>created</code></td><td>string</td><td>Session label (itself UTC-timestamped to microseconds) and ISO timestamp.</td></tr>
+<tr><td><code>session_dir</code></td><td>string</td><td>Name of the session's save folder under <code>~/Documents/eye-gaze-tracking/</code> (<code>&lt;label&gt;_%Y%m%d%H%M%S%f</code>, UTC). The analysis, refine, and fusion pages save their exports into this same folder when the local server is running, so every artifact of a session stays together.</td></tr>
 <tr><td><code>videoName</code>, <code>videoDurationSec</code></td><td>string/number</td><td>Stimulus file name and duration.</td></tr>
 <tr><td><code>offsetVideoStartAfterRecMs</code></td><td>int</td><td>Stimulus start minus recording start on the shared clock. <code>stimulus time = recording time − offset</code>.</td></tr>
 <tr><td><code>offsetScreenStartAfterRecMs</code></td><td>int/null</td><td>Same, for the optional screen capture.</td></tr>
@@ -25,6 +26,15 @@
 <tr><td><code>calibration</code></td><td>object/null</td><td><code>{method:"affine", points:[{x,y,exR,eyR,exL,eyL,yaw,pitch,n}], meanResidual}</code> — x,y are normalized screen coordinates of the calibration dots.</td></tr>
 <tr><td><code>recorder</code></td><td>object</td><td>MIME type and webcam track settings (resolution, frame rate).</td></tr>
 </table>
+<p class="hint">Folder layout when running through the local server: each session writes
+<code>&lt;label&gt;_&lt;UTC %Y%m%d%H%M%S%f&gt;/.webm</code>, <code>.session.json</code>, and (if
+captured) <code>.stimulus.webm</code> into <code>~/Documents/eye-gaze-tracking/</code>; the
+analysis (<code>&lt;label&gt;.gaze.csv</code>, <code>&lt;label&gt;.fixations.csv</code>) and refine
+(<code>consensus.gaze.csv</code>, <code>refine-report.json</code>,
+<code>gaze-coverage-frame1.png</code>) exports are saved into that same session folder.
+Cross-session exports (the cumulative heat map) and fusion exports, which have no single
+session, go to an <code>analysis_&lt;timestamp&gt;</code> folder in the same place. Without the
+local server (GitHub Pages) everything falls back to browser downloads.</p>
 </div>
 <div class="card">
 <h2><code>&lt;label&gt;.gaze.csv</code> (written by the analyzer)</h2>
