@@ -150,7 +150,8 @@ runs at `127.0.0.1`.
 4. **Analyze** — load the files, pick an engine, run. The original gaze CSV
    (`<label>.gaze.csv` — the file the refine page calls "Original gaze CSV") is saved
    automatically into the session folder when the run finishes; fixations CSV and heat-map
-   PNG are one-click exports.
+   PNG are one-click exports. Every save or export confirms with a popup showing exactly
+   where the file went.
 5. **Refine (optional, recommended)** — pick the session's **folder** once and the webcam
    `.webm`, session JSON, and gaze CSV fill in automatically (individual file pickers also
    work). The vision LLM verifies/corrects the track and builds a **consensus gaze CSV**,

@@ -39,6 +39,40 @@ window.Sessions = (function () {
     return analysisFolder.name_;
   }
 
+  function toast(message, kind) {
+    if (typeof document === "undefined" || !document.body) return;
+    let holder = document.getElementById("eg-toast-holder");
+    if (!holder) {
+      holder = document.createElement("div");
+      holder.id = "eg-toast-holder";
+      holder.setAttribute("role", "status");
+      holder.setAttribute("aria-live", "polite");
+      document.body.appendChild(holder);
+    }
+    const item = document.createElement("div");
+    item.className = "eg-toast" + (kind === "err" ? " eg-toast-err" : "");
+    const icon = document.createElement("span");
+    icon.className = "eg-toast-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = kind === "err" ? "!" : "✔";
+    const msg = document.createElement("span");
+    msg.className = "eg-toast-msg";
+    msg.textContent = message;
+    const close = document.createElement("button");
+    close.className = "eg-toast-close";
+    close.type = "button";
+    close.setAttribute("aria-label", "Dismiss save confirmation");
+    close.textContent = "×";
+    const kill = () => { if (item.parentNode) item.parentNode.removeChild(item); };
+    close.addEventListener("click", kill);
+    item.appendChild(icon);
+    item.appendChild(msg);
+    item.appendChild(close);
+    holder.appendChild(item);
+    while (holder.children.length > 4) holder.removeChild(holder.firstChild);
+    setTimeout(kill, 8000);
+  }
+
   async function save(name, blob, sessionDir, onSaved) {
     const fname = sanitize(name);
     if (!fname) return { saved: false };
@@ -58,6 +92,7 @@ window.Sessions = (function () {
         if (res.ok) {
           const j = await res.json().catch(() => null);
           const where = j && j.dir ? j.dir : "the eye-gaze-tracking folder";
+          toast("Saved " + fname + " to " + where);
           if (onSaved) onSaved("Saved to " + where, where);
           return { saved: true, dir: where };
         }
@@ -71,9 +106,10 @@ window.Sessions = (function () {
     a.download = fname;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast("Downloaded " + fname + " — check your Downloads folder (the local save folder is unavailable)", "err");
     if (onSaved) onSaved("Downloaded " + fname + " — the local save folder is unavailable (check the browser's Downloads folder)", fname);
     return { saved: false };
   }
 
-  return { stamp, sanitize, config, analysisFolder, save };
+  return { stamp, sanitize, config, analysisFolder, save, toast };
 })();
