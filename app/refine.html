@@ -23,6 +23,11 @@
     <h2>1 · Inputs</h2>
     <p class="hint">Load the webcam <code>.webm</code>, its <code>.session.json</code>, and the <code>.gaze.csv</code> from the analysis page (landmark engine). The session JSON supplies the recording↔video clock offset and the fullscreen letterbox geometry, so corrections happen in the same coordinate space the LLM sees.</p>
     <div class="row">
+      <label class="field">Session folder <span class="hint">(recommended — pick the folder holding the session files and the three inputs below fill in automatically)</span>
+        <input type="file" id="folderPick" webkitdirectory>
+      </label>
+    </div>
+    <div class="row">
       <label class="field">Webcam recording
         <input type="file" id="webmFile" accept="video/*">
       </label>
@@ -71,6 +76,11 @@
     </div>
     <div class="progress" aria-hidden="true" style="margin-top:12px"><div id="progress"></div></div>
     <p class="status" aria-live="polite" id="runStatus"></p>
+    <details id="logBox" style="margin-top:10px">
+      <summary>Diagnostic log <span class="hint">(every model call: duration, result, and the raw reply on failure)</span></summary>
+      <pre id="logPre" style="max-height:280px;overflow:auto;white-space:pre-wrap;font-size:12px" aria-live="off">No calls yet.</pre>
+      <button id="saveLogBtn" class="secondary" type="button">Save diagnostic log</button>
+    </details>
   </section>
 
   <section class="card">
@@ -136,6 +146,18 @@ window.maidr = window.Accessible.maidrHeat({
 <script>
 const $ = (id) => document.getElementById(id);
 const status = (el, msg, cls) => { el.textContent = msg; el.className = "status" + (cls ? " " + cls : ""); };
+
+const refineLogLines = [];
+function refineLog(msg) {
+  refineLogLines.push(new Date().toISOString() + "  " + msg);
+  const pre = $("logPre");
+  pre.textContent = refineLogLines.slice(-400).join("\n");
+  pre.scrollTop = pre.scrollHeight;
+}
+$("saveLogBtn").addEventListener("click", () => {
+  const blob = new Blob([refineLogLines.join("\n") + "\n"], { type: "text/plain" });
+  download("refine-diagnostic-log.txt", blob);
+});
 const fmtTime = (ms) => {
   const s = Math.max(0, Math.round(ms / 1000));
   return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
@@ -170,31 +192,40 @@ function checkInputs() {
   return webmFile && sessionMeta && gazeRaw.length;
 }
 
-$("webmFile").addEventListener("change", () => {
-  webmFile = $("webmFile").files[0] || null;
+async function loadWebm(f) {
+  if (!f) return false;
+  webmFile = f;
   checkInputs();
-});
-$("sessionFile").addEventListener("change", async () => {
-  const f = $("sessionFile").files[0];
-  if (!f) return;
+  return true;
+}
+
+$("webmFile").addEventListener("change", () => loadWebm($("webmFile").files[0] || null));
+async function loadSession(f) {
+  if (!f) return false;
   try {
     sessionMeta = JSON.parse(await f.text());
     display = sessionMeta.display && sessionMeta.display.stageW > 0 && sessionMeta.display.dispW > 0 ? sessionMeta.display : null;
     offsetMs = sessionMeta.offsetVideoStartAfterRecMs != null ? sessionMeta.offsetVideoStartAfterRecMs : 0;
     checkInputs();
+    return true;
   } catch (e) {
     sessionMeta = null;
     status($("inputStatus"), "Could not parse session JSON: " + e.message, "err");
+    return false;
   }
-});
-$("gazeFile").addEventListener("change", async () => {
-  const f = $("gazeFile").files[0];
-  if (!f) return;
+}
+
+$("sessionFile").addEventListener("change", () => loadSession($("sessionFile").files[0]));
+async function loadGaze(f) {
+  if (!f) return false;
   const text = await f.text();
   const lines = text.trim().split(/\r?\n/);
   const header = lines[0].split(",");
   const iRec = header.indexOf("tRecMs"), iVid = header.indexOf("tVideoMs"), iX = header.indexOf("x"), iY = header.indexOf("y"), iF = header.indexOf("face");
-  if (iX < 0 || iY < 0) return status($("inputStatus"), "CSV must come from the analysis page export (needs x, y).", "err");
+  if (iX < 0 || iY < 0) {
+    status($("inputStatus"), "CSV must come from the analysis page export (needs x, y).", "err");
+    return false;
+  }
   if (iRec < 0) offsetMs = 0;
   gazeRaw = lines.slice(1).map((l) => {
     const p = l.split(",");
@@ -206,6 +237,43 @@ $("gazeFile").addEventListener("change", async () => {
     };
   }).filter((s) => isFinite(s.t) && isFinite(s.x) && isFinite(s.y)).sort((a, b) => a.t - b.t);
   checkInputs();
+  return gazeRaw.length > 0;
+}
+
+$("gazeFile").addEventListener("change", () => loadGaze($("gazeFile").files[0]));
+
+function setInputFile(input, file) {
+  try {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+  } catch (e) { /* older browsers; state is still tracked in the variables */ }
+}
+
+$("folderPick").addEventListener("change", async () => {
+  const files = Array.from($("folderPick").files || []);
+  if (!files.length) return;
+  const notStimulus = (f) => !/\.stimulus\.webm$/i.test(f.name);
+  const webm = files.filter((f) => /\.webm$/i.test(f.name));
+  const webcam = webm.find(notStimulus) || webm[0] || null;
+  const session = files.find((f) => /\.session\.json$/i.test(f.name))
+    || files.find((f) => /\.json$/i.test(f.name) && !/timeline|report|stimulus/i.test(f.name))
+    || null;
+  const gaze = files.find((f) => /\.gaze\.csv$/i.test(f.name) && !/^consensus\./i.test(f.name))
+    || files.find((f) => /\.gaze\.csv$/i.test(f.name))
+    || files.find((f) => /\.csv$/i.test(f.name) && !/stimuli-gaze|fixations/i.test(f.name))
+    || null;
+  const results = await Promise.all([loadWebm(webcam), loadSession(session), gaze ? loadGaze(gaze) : Promise.resolve(false)]);
+  if (gaze) setInputFile($("gazeFile"), gaze);
+  if (webcam) setInputFile($("webmFile"), webcam);
+  if (session) setInputFile($("sessionFile"), session);
+  const missing = [];
+  if (!results[0]) missing.push("webcam .webm");
+  if (!results[1]) missing.push("session JSON");
+  if (!results[2]) missing.push("gaze CSV");
+  status($("inputStatus"), missing.length
+    ? "Folder loaded, but missing/unreadable: " + missing.join(", ") + ". Pick the remaining file(s) individually below."
+    : "Folder loaded: webcam recording, session JSON, and " + gazeRaw.length + " gaze samples.", missing.length ? "warn" : "ok");
 });
 
 function seekTo(video, tSec) {
@@ -274,21 +342,26 @@ async function runRefine() {
       ctx.drawImage(video, 0, 0, W, H);
       const dataUrl = canvas.toDataURL("image/jpeg", 0.6);
       const callT0 = performance.now();
+      let replyText = null;
       try {
-        const text = await provider.call({ key, model, prompt: R.REFINE_PROMPT, imageBase64: dataUrl.split(",")[1], mime: "image/jpeg" });
+        replyText = await provider.call({ key, model, prompt: R.REFINE_PROMPT, imageBase64: dataUrl.split(",")[1], mime: "image/jpeg" });
         lastMs = Math.round(performance.now() - callT0);
-        const e = R.parseEstimate(L.parseJson(text));
+        const e = R.parseEstimate(L.parseJson(replyText));
         if (e) {
           e.t = t;
           estimates.push(e);
           if (e.attention === "on_screen") okFrames++;
         }
+        refineLog(`frame ${frameCount}  t=${t}ms  OK in ${lastMs}ms  attention=${e ? e.attention : "none"}  conf=${e && e.confidence != null ? e.confidence : "-"}`);
       } catch (err) {
         failCount++;
         lastMs = Math.round(performance.now() - callT0);
         lastErr = err && err.message ? err.message : String(err);
         if (!firstErr) firstErr = lastErr;
         console.warn(`Refine: frame ${frameCount} (t=${t}ms) failed after ${lastMs}ms —`, lastErr);
+        $("logBox").open = true;
+        refineLog(`frame ${frameCount}  t=${t}ms  FAILED after ${lastMs}ms — ${lastErr}`);
+        if (replyText != null) refineLog(`  raw reply: ${JSON.stringify(String(replyText).slice(0, 300))}`);
       }
       $("progress").style.width = Math.min(100, Math.round((t / durMs) * 100)) + "%";
     }

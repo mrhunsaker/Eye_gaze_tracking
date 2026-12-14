@@ -25,6 +25,11 @@ completely independent estimate. The two tracks are then compared and merged int
 <div class="card">
 <h2>Inputs</h2>
 <ul>
+<li><b>Session folder</b> — the fast path: select the session's folder (the one holding the
+<code>.webm</code>, <code>.session.json</code>, and <code>.gaze.csv</code>) and the three fields below fill
+in automatically. It picks the webcam recording (skipping <code>.stimulus.webm</code>), the
+<code>.session.json</code>, and the raw <code>.gaze.csv</code> (preferring it over a
+<code>consensus.gaze.csv</code>), and reports anything missing. The three individual pickers still work.</li>
 <li><b>Webcam recording</b> — the <code>.webm</code> from the session.</li>
 <li><b>Session JSON</b> — supplies the recording↔video clock offset and the fullscreen letterbox geometry, so corrections happen in the same screen coordinates the LLM effectively sees.</li>
 <li><b>Original gaze CSV</b> — the landmark-engine export from the analysis page.</li>
@@ -68,6 +73,11 @@ presented to maidr as the same 12×8 grid of per-region point counts the visual 
 button shows the provider, model, frame counter, the duration of the previous call, and running
 ok/failed counts, so a slow local model load or a hung request is visible instead of silent.
 Every failed frame is also logged to the browser console (F12 → Console).</li>
+<li><b>Diagnostic log</b> — the collapsible panel under the run button records every model call:
+timestamp, duration, result, and — when a frame fails — the actual raw model reply (first 300
+characters). This distinguishes connection failures from "the model answered, but not in JSON"
+(e.g. a local model rambling in prose instead of following the JSON-only instruction). Open the
+panel and click <b>Save diagnostic log</b> to keep a copy with the session files for bug reports.</li>
 <li><b>Test connection</b> — the button next to <b>Run</b> asks the selected provider's endpoint
 for its model list without sending any frames. For Ollama it reports the endpoint it contacted,
 how many models are installed, and whether the configured model needs <code>ollama pull</code>;
