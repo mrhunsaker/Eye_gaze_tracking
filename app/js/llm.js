@@ -223,13 +223,21 @@ const Llm = {
   },
 
   parseJson(text) {
-    let t = text.trim();
+    let t = String(text == null ? "" : text).trim();
+    if (!t) throw new Error("Model returned an empty reply");
     const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/);
-    if (fence) t = fence[1];
+    if (fence) t = fence[1].trim();
     const start = t.indexOf("{");
     const end = t.lastIndexOf("}");
-    if (start === -1 || end === -1) throw new Error("Model returned no JSON object");
-    return JSON.parse(t.slice(start, end + 1));
+    if (start === -1 || end === -1 || end <= start) {
+      try { return JSON.parse(t); } catch (e) { /* fall through to the descriptive error */ }
+      throw new Error("Model returned no JSON object — reply began: " + JSON.stringify(t.slice(0, 160)));
+    }
+    try {
+      return JSON.parse(t.slice(start, end + 1));
+    } catch (e) {
+      throw new Error("Model reply contained invalid JSON (" + e.message + ") — reply began: " + JSON.stringify(t.slice(0, 160)));
+    }
   },
 
   VLM_GAZE_PROMPT: `This is a frame from a webcam recording of a student watching a video on a screen in front of them.
