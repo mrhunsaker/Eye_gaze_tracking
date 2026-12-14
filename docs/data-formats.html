@@ -68,6 +68,10 @@ as the analyzer export, but keeps the original coordinates for audit:</p>
 </table>
 <p>The refine report JSON adds the summary stats (agreement %, correction counts, mean/max
 shift), every VLM anchor with its offset and agreement flag, and the full per-sample list.</p>
+<p><code>refine-diagnostic-log.txt</code> (optional, saved via the <b>Save diagnostic log</b>
+button) records every vision-model call: timestamp, frame, duration, result, and — for failed
+frames — the first 300 characters of the raw model reply. Include it when reporting
+vision-model problems.</p>
 </div>
 <div class="card">
 <h2><code>stim-generate</code> ground-truth JSON (read by fusion)</h2>

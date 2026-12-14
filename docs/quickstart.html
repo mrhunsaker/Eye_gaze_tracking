@@ -137,7 +137,11 @@ Downloads if you want one).</li>
 run finishes, the original gaze CSV (<code>&lt;label&gt;.gaze.csv</code>) is saved automatically
 into each session's folder — this is the "Original gaze CSV" the refine page asks for.
 Fixations CSV and heat-map PNG exports remain manual buttons.</li>
-<li>Optionally go to <code>app/refine.html</code> with the webcam <code>.webm</code>, session JSON, and gaze CSV: the vision LLM verifies/corrects the track and builds a <b>consensus gaze CSV</b> plus the frame-1 blind-spot plot.</li>
+<li>Optionally go to <code>app/refine.html</code>: the fast path is the <b>Session folder</b> picker —
+select the session's folder and the webcam <code>.webm</code>, session JSON, and gaze CSV fill in
+automatically. Run the vision LLM to verify/correct the track and build a <b>consensus gaze CSV</b>
+plus the frame-1 blind-spot plot; if anything misbehaves, the <b>Diagnostic log</b> under the run
+button records every model call and the raw replies.</li>
 <li>Go to <code>app/fusion.html</code>, load the consensus (or raw) gaze CSV plus the stim-generate JSON, and click <b>Score with ground truth</b> — or run the vision-LLM path for arbitrary videos.</li>
 </ol>
 <div class="note">Calibration is optional. With it you get screen-accurate coordinates;
