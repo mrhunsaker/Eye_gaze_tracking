@@ -151,9 +151,12 @@ runs at `127.0.0.1`.
    (`<label>.gaze.csv` — the file the refine page calls "Original gaze CSV") is saved
    automatically into the session folder when the run finishes; fixations CSV and heat-map
    PNG are one-click exports.
-5. **Refine (optional, recommended)** — load the webcam `.webm`, session JSON, and gaze
-   CSV; the vision LLM verifies/corrects the track and builds a **consensus gaze CSV**, the
-   frame-1 blind-spot plot, and the circle comparison.
+5. **Refine (optional, recommended)** — pick the session's **folder** once and the webcam
+   `.webm`, session JSON, and gaze CSV fill in automatically (individual file pickers also
+   work). The vision LLM verifies/corrects the track and builds a **consensus gaze CSV**,
+   the frame-1 blind-spot plot, and the circle comparison. **Test connection** probes the
+   provider before you run, and the **Diagnostic log** records every model call — including
+   the raw reply when a frame fails — saveable as a text file for bug reports.
 6. **Fuse** — load a gaze CSV (consensus preferred), then either:
    - **Ground truth:** load the `stim-generate` JSON and click **Score with ground truth**
      — no API key needed; or

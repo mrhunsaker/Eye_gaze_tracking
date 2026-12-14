@@ -34,7 +34,13 @@
 <div class="card">
 <h2>Fusion</h2>
 <ul>
-<li><b>"Vision model returned no usable frames"</b> — check the key and model name; OpenRouter model IDs are exact (e.g. <code>moonshotai/kimi-vl-a3b-thinking</code>).</li>
+<li><b>"Vision model returned no usable frames"</b> — first click <b>Test connection</b>: it asks the
+provider's endpoint for its model list without sending frames and reports exactly what's wrong
+(server unreachable, CORS blocked, wrong key, model not installed). If the endpoint is fine but
+frames still fail, open the <b>Diagnostic log</b> on the refine page — failed frames record the
+raw model reply, and error messages now quote what the model actually said (e.g. prose instead of
+the requested JSON). OpenRouter model IDs are exact (e.g.
+<code>moonshotai/kimi-vl-a3b-thinking</code>).</li>
 <li><b>Ollama requests fail or time out</b> — make sure Ollama is running and has a vision model (<code>ollama pull qwen2.5vl</code>). The app is served from <code>127.0.0.1</code>, so open it via <code>http://localhost:&lt;port&gt;</code> or start Ollama with <code>OLLAMA_ORIGINS=http://127.0.0.1:*</code>; raise <code>OLLAMA_TIMEOUT</code> in <code>.env</code> for slow local models.</li>
 <li><b>Object names inconsistent across frames</b> — edit the stimulus-timeline cache and re-score with "Score using cached timeline".</li>
 <li><b>No re-appearance events</b> — objects must be absent ≥3 s and then return; continuous scenes correctly yield none.</li>
