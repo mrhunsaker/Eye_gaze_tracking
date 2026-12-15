@@ -9,6 +9,7 @@
 # PyInstaller cannot cross-compile: run this on Windows.
 
 import os
+import sys
 
 SPEC_DIR = os.path.dirname(os.path.abspath(SPEC))
 ROOT = os.path.dirname(SPEC_DIR)
@@ -54,5 +55,5 @@ exe = EXE(
     strip=False,
     upx=False,
     console=True,
-    icon=os.path.join(SPEC_DIR, "eye_gaze_study.ico"),
+    icon=os.path.join(SPEC_DIR, "eye_gaze_study.ico") if sys.platform == "win32" else None,
 )

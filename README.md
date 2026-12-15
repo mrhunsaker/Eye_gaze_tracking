@@ -183,6 +183,21 @@ SmartScreen notes, troubleshooting, and a licensing note (PyInstaller's GPL does
 to its output executables, and the doc lists GPL-free build alternatives such as Nuitka
 that preserve the Apache-2.0 license). The build must run on Windows (no cross-compiling).
 
+### Linux AppImage & macOS app (built by CI)
+
+Two more artifacts are built automatically by the **Build desktop artifacts** workflow:
+
+- **Linux** — `EyeGazeStudy-<version>-x86_64.AppImage`, one executable file (Python is
+  bundled); `chmod +x` and run, or add to your app launcher.
+- **macOS** — `EyeGazeStudy-macOS-<version>.zip` containing `EyeGazeStudy.app`
+  (unsigned — right-click → Open on first launch).
+
+Run the workflow from the Actions tab (**Run workflow**) to get artifacts on the run, or
+push a version tag (`v2026.12.16`) and both files are attached to the matching release.
+Build locally on the matching platform with `packaging/build_appimage.sh` /
+`packaging/build_macos.sh`. Details, Gatekeeper notes, and version naming:
+[docs/packaging.html](docs/packaging.html).
+
 ### GitHub Pages (documentation only)
 
 Once Pages is enabled (Settings → Pages, or automatic via the included workflow), the full
@@ -427,6 +442,7 @@ Full documentation publishes to GitHub Pages:
 | [Data formats](https://mrhunsaker.github.io/Eye_gaze_tracking/data-formats.html) | Every file schema the app reads and writes |
 | [Privacy & security](https://mrhunsaker.github.io/Eye_gaze_tracking/privacy.html) | Data flow, key storage, reporting |
 | [FAQ / troubleshooting](https://mrhunsaker.github.io/Eye_gaze_tracking/faq.html) | Common failures and fixes |
+| [Downloads & packaging](https://mrhunsaker.github.io/Eye_gaze_tracking/packaging.html) | Windows exe, Linux AppImage, macOS app: CI artifacts, local builds |
 
 The same documents live in [`docs/`](docs/) in this repository.
 
@@ -448,7 +464,7 @@ stim-generate/      Stimulus generators: 5-circle visual-field video + tracking-
 generate_stimulus.py            Entry-point shim: `uv run generate_stimulus` runs stim-generate/generate_stimulus.py
 generate_tracking_stimulus.py   Entry-point shim: `uv run generate_tracking_stimulus`
 serve.py            Zero-dependency static server; run with `uv run serve.py`
-packaging/          Windows executable build (PyInstaller spec, icon, build_windows.bat)
+packaging/          Desktop builds: Windows exe (build_windows.bat, PyInstaller spec, icon), Linux AppImage (build_appimage.sh), macOS app (build_macos.sh)
 docs/               Documentation site (published to GitHub Pages)
 .github/workflows/  Pages deploy workflow
 ```

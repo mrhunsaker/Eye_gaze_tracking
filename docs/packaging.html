@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downloads &amp; packaging — Eye Gaze Study</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site"><h1>Eye Gaze Study</h1><p>Desktop builds — Windows executable, Linux AppImage, macOS app</p></header>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="anonymize.html">Anonymize</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a><a href="packaging.html" class=active>Packaging</a></nav>
+<main>
+
+<div class="card">
+<h2>What this is</h2>
+<p>All three desktop builds bundle the same thing: the app, this documentation, and a
+private web server that only accepts connections from the same machine
+(<code>127.0.0.1</code>). Double-clicking the artifact serves the study locally and opens
+it in the default browser — no Python, no uv, no terminal on the target machine. The
+builds share one PyInstaller spec (<code>packaging/eye_gaze_study.spec</code>) and differ
+only in their packaging shell:</p>
+<ul>
+<li><b>Windows</b> — <code>EyeGazeStudy.exe</code>, built by
+<code>packaging/build_windows.bat</code>; see the <a href="windows-app.html">Windows app</a>
+page.</li>
+<li><b>Linux</b> — an <a href="https://appimage.org/">AppImage</a>
+(<code>EyeGazeStudy-&lt;version&gt;-x86_64.AppImage</code>): one file, executable
+directly after <code>chmod +x</code>; no installation, no FUSE required when launched
+with the bundled extraction mode.</li>
+<li><b>macOS</b> — <code>EyeGazeStudy-macOS-&lt;version&gt;.zip</code> containing
+<code>EyeGazeStudy.app</code>: unpack, move to Applications if you like, and open.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Getting the artifacts</h2>
+<p>CI builds both new artifacts with the <b>Build desktop artifacts</b> workflow
+(<code>.github/workflows/build-artifacts.yml</code>):</p>
+<ul>
+<li><b>On demand</b> — on GitHub, open the Actions tab, pick <b>Build desktop
+artifacts</b>, click <b>Run workflow</b>; the AppImage and the macOS zip appear as
+artifacts on the run when it finishes.</li>
+<li><b>On every version tag</b> — pushing a tag shaped like <code>v2026.12.16</code>
+builds both artifacts and attaches them to the matching GitHub release (created with
+generated notes if it does not exist yet).</li>
+</ul>
+<p>Version naming: the tag <code>v2026.12.16</code> produces
+<code>EyeGazeStudy-2026.12.16-x86_64.AppImage</code> and
+<code>EyeGazeStudy-macOS-2026.12.16.zip</code>. Local builds use the version from
+<code>pyproject.toml</code> (override with <code>EYEGAZE_VERSION</code>).</p>
+</div>
+
+<div class="card">
+<h2>Building locally</h2>
+<p>Both scripts need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>
+and must run on their own platform (PyInstaller cannot cross-compile):</p>
+<pre>packaging/build_appimage.sh   # on Linux; downloads appimagetool if missing, or pass its path
+packaging/build_macos.sh      # on macOS; writes dist/EyeGazeStudy.app and the zip</pre>
+<p>The Windows build is unchanged: <code>packaging\build_windows.bat</code>. All three
+resolve dependencies with <code>uv sync --group build</code> (PyInstaller only; the study
+itself has no runtime dependencies).</p>
+</div>
+
+<div class="card">
+<h2>macOS Gatekeeper note</h2>
+<p>The macOS archive is <b>unsigned and unnotarized</b>, so the first launch may warn
+that the app "cannot be opened because the developer cannot be verified." Right-click
+<code>EyeGazeStudy.app</code> and choose <b>Open</b> (twice), or clear the quarantine
+flag from the terminal: <code>xattr -d com.apple.quarantine /path/to/EyeGazeStudy.app</code>.
+Only build and run artifacts you built yourself or obtained from this repository's own
+releases. The app serves only <code>127.0.0.1</code> and uploads nothing; see
+<a href="privacy.html">Privacy</a>.</p>
+</div>
+
+</main>
+<footer class="site">Eye Gaze Study · Apache-2.0 · <a href="https://github.com/mrhunsaker/Eye_gaze_tracking">source on GitHub</a> · app runs entirely in your browser</footer>
+</body>
+</html>
