@@ -304,7 +304,9 @@ Ollama (local, active by default): choose **Ollama (local)** on the analysis/ref
 pages to run the vision pass on your own laptop (nothing uploaded). Point it at your server with
 `OLLAMA_BASE_URL` (default `http://localhost:11434/v1`, Ollama's OpenAI-compatible
 endpoint), pick the model with `OLLAMA_MODEL` (default `qwen2.5vl:latest`), and raise
-`OLLAMA_TIMEOUT` if a big local model is slow. No API key unless your server has auth
+`OLLAMA_TIMEOUT` if a big local model is slow. Thinking models (`qwen3-vl`, …) are called
+through Ollama's native API with thinking disabled first — otherwise they return empty
+replies — falling back to the OpenAI-compatible endpoint. No API key unless your server has auth
 (`OLLAMA_API_KEY`). Because the app is served from `127.0.0.1`, open it via
 `http://localhost:<port>` or set `OLLAMA_ORIGINS=http://127.0.0.1:*` on the Ollama side.
 
