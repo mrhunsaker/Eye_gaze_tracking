@@ -414,6 +414,19 @@ Answer with ONLY a JSON object:
       const trail = [];
       let fi = 0;
 
+      let heatPts = null, heatGrid = null, heatPi = 0, heatMax = 0;
+      if (opts.heatmapSamples && typeof Heatmap !== "undefined" && typeof paintHeatmap === "function") {
+        heatPts = opts.heatmapSamples
+          .filter((s) => s.face && Number.isFinite(s.x) && Number.isFinite(s.y))
+          .sort((a, b) => a.t - b.t);
+        if (heatPts.length) {
+          heatMax = Heatmap.blurredMax(Heatmap.accumulate(Heatmap.newGrid(), heatPts));
+          heatGrid = Heatmap.newGrid();
+        } else {
+          heatPts = null;
+        }
+      }
+
       this.drawAnonFrame(ctx, W, H, null, null, null, 0, null);
       const { recorder, stop } = this.recordCanvas(canvas);
 
@@ -432,6 +445,7 @@ Answer with ONLY a JSON object:
         const step = () => {
           if (finished) return;
           const ts = Math.round(video.currentTime * 1000);
+          const final = video.ended;
           while (fi + 1 < frames.length && frames[fi + 1].tMs <= ts) fi++;
           const fr = frames[fi];
           const near = this.gazeAt(samples, ts, 80);
@@ -454,6 +468,29 @@ Answer with ONLY a JSON object:
             if (trail.length > 60) trail.shift();
           }
           this.drawAnonFrame(ctx, W, H, fr && fr.lm ? fr.lm : null, near, trail, ts, { orig });
+          if (heatPts) {
+            if (final) {
+              while (heatPi < heatPts.length) {
+                Heatmap.accumulate(heatGrid, [heatPts[heatPi]]);
+                heatPi++;
+              }
+            } else {
+              while (heatPi < heatPts.length && heatPts[heatPi].t <= ts) {
+                Heatmap.accumulate(heatGrid, [heatPts[heatPi]]);
+                heatPi++;
+              }
+            }
+            paintHeatmap(ctx, heatGrid, W, H, heatMax);
+            ctx.fillStyle = "rgba(255,255,255,0.8)";
+            ctx.font = Math.max(11, Math.round(W * 0.022)) + "px sans-serif";
+            ctx.fillText(final
+              ? "cumulative gaze heatmap — full session (corrected track)"
+              : "cumulative gaze heatmap (corrected track) — up to t=" + (ts / 1000).toFixed(1) + "s",
+              W * 0.02, W * 0.032);
+            ctx.fillStyle = "rgba(255,255,255,0.55)";
+            ctx.font = Math.max(10, Math.round(W * 0.018)) + "px sans-serif";
+            ctx.fillText("no color = never fixated (blind spot)", W * 0.02, W * 0.058);
+          }
           if (opts.onProgress) opts.onProgress(ts, durMs);
           if (video.ended) { finish(); return; }
           if (useRVFC) video.requestVideoFrameCallback(step);

@@ -112,12 +112,13 @@
 
   <section class="card">
     <h2>4 · Refined output — consensus, re-plotted video, exports</h2>
-    <p class="hint">The LLM's per-frame JSON is compared with the recorded landmark points exactly like the refine page: agreement anchors become a smooth correction field, disagreements correct the track, and gaps are re-filled. The corrected points can be re-plotted into a second anonymized video, and the consensus CSV/JSON are ready for the refine and fusion pages.</p>
+    <p class="hint">The LLM's per-frame JSON is compared with the recorded landmark points exactly like the refine page: agreement anchors become a smooth correction field, disagreements correct the track, and gaps are re-filled. The corrected points can be re-plotted into a second anonymized video — optionally with the cumulative gaze heatmap of the corrected track developing in step (color appears at first fixation and never fades; no color = never fixated) — and the consensus CSV/JSON are ready for the refine and fusion pages.</p>
     <div class="summary" id="summary">Run the review to see the report.</div>
     <div class="row" style="margin-top:12px">
       <button id="exportCsvBtn" class="secondary" disabled>Export consensus gaze CSV</button>
       <button id="exportJsonBtn" class="secondary" disabled>Export refine report JSON</button>
       <button id="replotBtn" class="secondary" disabled>Re-plot refined anonymized video</button>
+      <button id="replotHeatBtn" class="secondary" disabled>Export re-plotted animation + heatmap (WebM)</button>
       <button id="exportReviewBtn" class="secondary" disabled>Export LLM review JSON</button>
     </div>
     <canvas id="replotCanvas" width="640" height="480" style="display:none;max-width:100%;margin-top:12px;border-radius:8px" role="img" aria-label="Re-plotted anonymized landmark video with the LLM-corrected gaze track."></canvas>
@@ -534,6 +535,7 @@ $("reviewBtn").addEventListener("click", async () => {
     $("exportJsonBtn").disabled = false;
     $("exportReviewBtn").disabled = false;
     $("replotBtn").disabled = false;
+    $("replotHeatBtn").disabled = false;
   } catch (e) {
     status($("reviewStatus"), "Review failed: " + e.message, "err");
   }
@@ -590,12 +592,15 @@ $("exportReviewBtn").addEventListener("click", () => {
   download("anonymize-llm-review.json", new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
 });
 
-$("replotBtn").addEventListener("click", async () => {
+async function runReplot(withHeat) {
   if (!consensus || !built || !webmFile) return status($("replotStatus"), "Build the video and run the review first.", "warn");
   $("replotBtn").disabled = true;
+  $("replotHeatBtn").disabled = true;
   $("replotCanvas").style.display = "";
   try {
-    status($("replotStatus"), "Re-plotting the anonymized video with the corrected track (runs in real time)…");
+    status($("replotStatus"), withHeat
+      ? "Re-plotting the anonymized video with the corrected track and the developing heatmap (runs in real time)…"
+      : "Re-plotting the anonymized video with the corrected track (runs in real time)…");
     const samples = consensus.samples.map((s) => ({
       t: s.t, x: s.x, y: s.y, x0: s.x0, y0: s.y0,
       face: s.face && s.x != null && Number.isFinite(s.x) && Number.isFinite(s.y),
@@ -604,6 +609,7 @@ $("replotBtn").addEventListener("click", async () => {
       file: webmFile,
       frames: built.frames,
       samples,
+      heatmapSamples: withHeat ? samples : null,
       canvas: $("replotCanvas"),
       width: built.width,
       onProgress: (t, dur) => {
@@ -611,13 +617,19 @@ $("replotBtn").addEventListener("click", async () => {
       },
     });
     const label = (sessionMeta && sessionMeta.label) || baseName(webmFile.name);
-    download(label + ".anonymized-refined.webm", res.blob);
-    status($("replotStatus"), "Refined anonymized video ready — corrected crosshair in white, the original recorded point in gray where they differ.", "ok");
+    download(label + (withHeat ? ".anonymized-refined-heatmap.webm" : ".anonymized-refined.webm"), res.blob);
+    status($("replotStatus"), withHeat
+      ? "Refined animation + heatmap ready — corrected crosshair in white, the original recorded point in gray where they differ; the cumulative heatmap (corrected track) develops in step and color never fades — no color = never fixated."
+      : "Refined anonymized video ready — corrected crosshair in white, the original recorded point in gray where they differ.", "ok");
   } catch (e) {
     status($("replotStatus"), "Re-plot failed: " + e.message, "err");
   }
   $("replotBtn").disabled = false;
-});
+  $("replotHeatBtn").disabled = false;
+}
+
+$("replotBtn").addEventListener("click", () => runReplot(false));
+$("replotHeatBtn").addEventListener("click", () => runReplot(true));
 </script>
 </body>
 </html>
