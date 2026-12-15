@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>Documentation home — webcam gaze studies that never ask a student to hold still</p></header>
-<nav class="tabs"><a href="index.html" class=active>Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
+<nav class="tabs"><a href="index.html" class=active>Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="anonymize.html">Anonymize</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
 <main>
 
 <div class="card">
@@ -26,8 +26,9 @@ still, and never wait for real-time processing.</p>
 <tr><td>0 · Generate</td><td><code>stim-generate/</code></td><td>Optional but recommended: build the controlled 5-circle stimulus video and its ground-truth JSON log of every object's exact position at 0.25 s bins.</td></tr>
 <tr><td>1 · Record</td><td><code>app/index.html</code></td><td>One click starts the webcam recording and the stimulus video together on a shared clock. Fullscreen playback. Optional 9-point calibration (also fullscreen). Screen capture is optional and not needed for ground-truth fusion.</td></tr>
 <tr><td>2 · Analyze</td><td><code>app/analyze.html</code></td><td>Offline gaze estimation from the recording: MediaPipe landmarks (calibrated, head-pose-aware, dropout-interpolated) or a vision-LLM attention-zone engine. Gaze-over-time plot, fixations, cumulative heat map, visual-field-gap report, CSV exports.</td></tr>
-<tr><td>3 · Refine</td><td><code>app/refine.html</code></td><td>A vision LLM re-reads the webcam recording (pupils + nose/head orientation) to verify the landmark track and correct it where head movement disrupted it; original + refined tracks are merged into a consensus gaze file, plotted on video frame 1 to expose blind spots, and scored against the stim-generate circles.</td></tr>
-<tr><td>4 · Fuse</td><td><code>app/fusion.html</code></td><td><b>Ground truth (recommended):</b> gaze samples are bound directly to the stim-generate JSON's exact object positions (interpolated to each gaze sample's time) — deterministic, no API key. <b>Vision LLM (arbitrary videos):</b> the model labels objects and screen regions at sampled timestamps to score tracking, look latency, and re-selection of an object after a break.</td></tr>
+<tr><td>3 · Anonymize</td><td><code>app/anonymize.html</code></td><td><b>Privacy step before any LLM sees the student.</b> Rebuilds the recording as a landmark-only video — a gaze crosshair on a blank schematic of the stimulus screen plus an inset of eye-landmark dots, no face image — and saves per-frame landmark JSON. That video can be uploaded to a stronger vision LLM (or reviewed frame by frame from the page, e.g. with a local Ollama <code>qwen3-vl</code> model); the LLM's per-frame JSON refines and re-plots the landmark track with the same consensus engine the refine page uses.</td></tr>
+<tr><td>4 · Refine</td><td><code>app/refine.html</code></td><td>A vision LLM re-reads the webcam recording (pupils + nose/head orientation) to verify the landmark track and correct it where head movement disrupted it; original + refined tracks are merged into a consensus gaze file, plotted on video frame 1 to expose blind spots, and scored against the stim-generate circles. (Skip the face imagery entirely by running the anonymize step first and refining from that.)</td></tr>
+<tr><td>5 · Fuse</td><td><code>app/fusion.html</code></td><td><b>Ground truth (recommended):</b> gaze samples are bound directly to the stim-generate JSON's exact object positions (interpolated to each gaze sample's time) — deterministic, no API key. <b>Vision LLM (arbitrary videos):</b> the model labels objects and screen regions at sampled timestamps to score tracking, look latency, and re-selection of an object after a break.</td></tr>
 </table>
 </div>
 <div class="card">
@@ -47,6 +48,7 @@ still, and never wait for real-time processing.</p>
 <li><a href="stimulus.html">Stimulus generation</a> — build the five-circle visual-field movie or the tracking-grid movie, each with its ground-truth JSON.</li>
 <li><a href="recording.html">Recording guide</a> — run your first session.</li>
 <li><a href="analysis.html">Analysis guide</a> — pick an engine, read the plots.</li>
+<li><a href="anonymize.html">Anonymization guide</a> — build the landmark-only video so a cloud vision LLM can refine the track without ever seeing the student's face.</li>
 <li><a href="refine.html">Refinement guide</a> — let a vision LLM verify the track and build the consensus file.</li>
 <li><a href="fusion.html">Fusion guide</a> — score stimulus behavior from the generator's ground-truth JSON (no API key) or with a vision LLM.</li>
 <li><a href="design.html">Design &amp; logic</a> — the full pipeline, every decision point and parameter, and failure behavior, with diagrams.</li>

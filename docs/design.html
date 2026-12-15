@@ -15,7 +15,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>Design &amp; logic — every decision point, parameter, and data flow, with diagrams</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html" class=active>Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="anonymize.html">Anonymize</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html" class=active>Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
 <main>
 
 <div class="card">
@@ -223,6 +223,18 @@ approximate iris-offset mapping, clearly flagged as uncalibrated.</p>
 screen-widths/s for at least 120 ms form a fixation. Deliberately simple and tunable —
 lower the threshold and raise the minimum duration for calm adults; the reverse for
 children.</p>
+</div>
+
+<div class="card">
+<h2>Stage 2.5 · Anonymize: landmark-only video before any LLM upload</h2>
+<p>Privacy stage between analysis and refinement. Its decision logic:</p>
+<ul>
+<li><b>Gaze source</b> — if a <code>.gaze.csv</code> was loaded, its recorded points are replotted as-is; otherwise MediaPipe landmarks are recalculated during the build (session calibration or the standalone <code>.calibration.json</code> applied when present, then display-geometry remap into video-rect coordinates), and the recomputed track is both plotted and saved as a new gaze CSV.</li>
+<li><b>Rendering</b> — every scanned frame is redrawn from scratch on a blank canvas (original pixels never copied): 12×8 grid, gaze crosshair + fading trail, eye-landmark inset (contours, corners, irises), timecode. A <code>canvas.captureStream(30)</code> + <code>MediaRecorder</code> pass records the drawing in real time into <code>&lt;label&gt;.anonymized.webm</code>.</li>
+<li><b>Landmark storage</b> — a compact per-frame landmark set (eye contours, lids, anchors, irises — 51 points) is always saved to <code>&lt;label&gt;.landmarks.json</code>; the optional full 478-landmark export is capped at 12,000 landmark frames and flagged when truncated.</li>
+<li><b>LLM review</b> — seek-based sampling of the anonymized video (default 500 ms); each frame is sent with the recorded gaze values for that moment and ±150 ms neighbors. Replies are parsed to the same estimate shape the refine page uses and fed to the identical consensus engine; <code>track_ok</code>/<code>note</code> fields are kept for the review report.</li>
+<li><b>Re-plot</b> — the refined video is redrawn from the stored compact landmarks (no re-detection), playing the recording for timing; corrected consensus points come from the same binary-search lookup used during review.</li>
+</ul>
 </div>
 
 <div class="card">

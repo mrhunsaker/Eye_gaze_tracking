@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>LLM verification of the landmark track — consensus gaze, blind spots, circle comparison</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html" class=active>Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="anonymize.html">Anonymize</a><a href="refine.html" class=active>Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
 <main>
 
 <div class="card">
@@ -21,13 +21,18 @@ this laptop) and asks it to judge where the student is looking from
 <b>pupil position relative to the eye corners</b> plus <b>nose/head orientation</b> — a
 completely independent estimate. The two tracks are then compared and merged into a
 <b>consensus</b> file.</p>
+<p class="hint"><b>Privacy:</b> this page's LLM pass sends face imagery to the provider. If
+your consent or IRB terms forbid that, run the <a href="anonymize.html">anonymize</a> step
+first and refine from the landmark-only video instead — its consensus output is in the same
+format, and no image of the student ever leaves the laptop.</p>
 </div>
 <div class="card">
 <h2>Inputs</h2>
 <ul>
 <li><b>Session folder</b> — the fast path: select the session's folder (the one holding the
 <code>.webm</code>, <code>.session.json</code>, and <code>.gaze.csv</code>) and the three fields below fill
-in automatically. It picks the webcam recording (skipping <code>.stimulus.webm</code>), the
+in automatically. It picks the webcam recording (skipping <code>.stimulus.webm</code> and
+the anonymized videos), the
 <code>.session.json</code>, and the raw <code>.gaze.csv</code> (preferring it over a
 <code>consensus.gaze.csv</code>), and reports anything missing. The three individual pickers still work.</li>
 <li><b>Webcam recording</b> — the <code>.webm</code> from the session.</li>

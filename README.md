@@ -16,6 +16,10 @@ analysis step runs afterward on the recording. Head position is measured and com
 per frame; detection dropouts are interpolated; and a vision-LLM engine is available when
 head movement defeats landmark tracking altogether.
 
+**Anonymization is built in.** Before any vision LLM is involved, the Anonymize tab
+converts the recording into a landmark-only video — a gaze crosshair on a blank schematic
+of the stimulus screen plus an inset of eye-landmark dots, with no face image — so a
+stronger cloud LLM can verify and correct the gaze track without ever seeing the student.
 Everything runs in the browser on ordinary laptops — no install, no build step, no server
 beyond a static file host.
 
@@ -32,12 +36,24 @@ beyond a static file host.
     interpolated. Frame stride 1 = maximum sensitivity.
   - *Vision LLM (head-robust)* — sampled webcam frames are classified into attention states
     (on-screen / away / eyes closed) and a 9-region screen zone. No calibration needed.
-- **LLM verification & consensus pass** — a vision LLM re-reads the webcam recording
+- **Anonymization before any LLM sees the student** — the **Anonymize** tab rebuilds the
+  recording as a **landmark-only video**: every frame redrawn from MediaPipe landmarks on a
+  blank canvas (gaze crosshair + trail on a gridded schematic of the stimulus screen, inset
+  of eye-landmark dots, timecode — no face image), recorded to
+  `<label>.anonymized.webm`, the artifact designed to be safe to upload. It replots the
+  saved gaze CSV as-is **or** recalculates landmarks from the recording (calibration
+  applied), saves per-frame landmark JSON, and can send the anonymized frames **frame by
+  frame** to a vision LLM together with the recorded points (Ollama `qwen3-vl` locally by
+  default; any cloud provider from the page). The LLM's per-frame JSON feeds the consensus
+  engine to refine and re-plot the track into a corrected anonymized video and a consensus
+  CSV.
+- **LLM verification & consensus pass** — a vision LLM re-reads the recording
   (pupils relative to eye corners + nose/head orientation) to verify the landmark track and
   correct it where head movement disrupted MediaPipe: disagreement anchors become a smooth
   correction field, gaps are re-filled, and the original + refined tracks are merged into a
   consensus gaze file. All consensus points are then plotted on video frame 1 (empty grid
-  cells = candidate blind spots) and scored against the stim-generate circle positions.
+  cells = candidate blind spots) and scored against the stim-generate circle positions. Run
+  it on the **anonymized landmark video** (no face imagery sent) or on the raw recording.
 - **Gaze analytics** — gaze-over-time plot with fixation detection, per-session stats,
   cumulative heat map across sessions, and a visual-field-gap report (screen regions
   receiving <2% of gaze).
@@ -51,9 +67,11 @@ beyond a static file host.
     work) and intersected with the gaze timeline: % gaze per object, tracking of moving
     objects, and re-appearance events (did the student re-select the same object out of a set
     after a break, with look latency and first-look target).
-- **Privacy-first** — webcam video and all gaze processing never leave the laptop; only
-  downscaled stimulus frames go to the LLM provider, and only when you run fusion with your
-  own API key.
+- **Privacy-first** — webcam video and all gaze processing never leave the laptop; the
+  calibration is written to the session folder as its own `<label>.calibration.json`, and
+  the Anonymize tab produces an upload-safe landmark-only video so even cloud LLM
+  refinement never needs face imagery; only downscaled stimulus frames go to the LLM
+  provider in fusion, and only when you run it with your own API key.
 - **Screen-reader friendly** — every diagram in the docs has an accessible name and a full
   text description (`accTitle`/`accDescr` + `aria-label`), all plots and canvases in the app
   carry `role="img"` descriptions, status lines are live regions, and every control has a
@@ -123,7 +141,9 @@ automatic fallback), opens the default browser at the study's home page, and ser
 bundled app and documentation. To enable AI features, copy `.env.template` next to the exe,
 rename it `.env`, and add your key — the console confirms what loaded. Close the console
 window to stop. See [docs/windows-app.html](docs/windows-app.html) for build details,
-SmartScreen notes, and troubleshooting. The build must run on Windows (no cross-compiling).
+SmartScreen notes, troubleshooting, and a licensing note (PyInstaller's GPL does not extend
+to its output executables, and the doc lists GPL-free build alternatives such as Nuitka
+that preserve the Apache-2.0 license). The build must run on Windows (no cross-compiling).
 
 ### GitHub Pages (documentation only)
 
@@ -142,22 +162,35 @@ runs at `127.0.0.1`.
    **Record & play video** (the stimulus goes fullscreen automatically). Calibrate first
    only if you want screen-accurate coordinates; calibration also runs fullscreen and
    returns to the page afterward.
-3. **Save** — the webcam `.webm`, the `.session.json`, and (if enabled) the captured
-   `.stimulus.webm` are saved to a UTC-timestamped folder for the session:
+3. **Save** — the webcam `.webm`, the `.session.json`, the `.calibration.json` (when
+   calibrated), and (if enabled) the captured `.stimulus.webm` are saved to a
+   UTC-timestamped folder for the session:
    `~/Documents/eye-gaze-tracking/<session_label>_%Y%m%d%H%M%S%f/` (subsecond precision
    means batch sessions never overwrite each other). Download links are also shown as an
-   optional extra copy; move the base folder with `EYEGAZE_DATA_DIR` in `.env`.
-4. **Analyze** — load the files, pick an engine, run. The original gaze CSV
-   (`<label>.gaze.csv` — the file the refine page calls "Original gaze CSV") is saved
+   optional extra copy; move the base folder with `EYEGAZE_DATA_DIR` in `.env`. Everything
+   a later step needs lives in this one folder, and every loading page can take the folder
+   itself and match files by name.
+4. **Analyze** — pick the session **folder** (the recording, session JSON, and calibration
+   load automatically by name), pick an engine, run. The original gaze CSV
+   (`<label>.gaze.csv` — the file the anonymize and refine pages ask for) is saved
    automatically into the session folder when the run finishes; fixations CSV and heat-map
    PNG are one-click exports.
-5. **Refine (optional, recommended)** — pick the session's **folder** once and the webcam
+5. **Anonymize (recommended before any cloud LLM)** — pick the session folder and click
+   **Build anonymized video & landmark JSON**. The landmark-only video contains no face
+   image, so it can be uploaded to a more powerful cloud vision LLM; the Anonymize page can
+   also send its frames frame-by-frame (with the recorded points in the prompt) to your
+   provider — Ollama `qwen3-vl` locally by default. The LLM's per-frame JSON refines and
+   re-plots the landmark track; outputs land in the session folder (consensus CSV, refine
+   report, LLM review JSON, and a re-plotted refined anonymized video).
+6. **Refine (optional)** — pick the session's **folder** once and the webcam
    `.webm`, session JSON, and gaze CSV fill in automatically (individual file pickers also
    work). The vision LLM verifies/corrects the track and builds a **consensus gaze CSV**,
    the frame-1 blind-spot plot, and the circle comparison. **Test connection** probes the
    provider before you run, and the **Diagnostic log** records every model call — including
-   the raw reply when a frame fails — saveable as a text file for bug reports.
-6. **Fuse** — load a gaze CSV (consensus preferred), then either:
+   the raw reply when a frame fails — saveable as a text file for bug reports. (This page's
+   LLM pass sends face imagery; for privacy-critical studies use the anonymized path from
+   step 5 instead.)
+7. **Fuse** — load a gaze CSV (consensus preferred), then either:
    - **Ground truth:** load the `stim-generate` JSON and click **Score with ground truth**
      — no API key needed; or
    - **Vision LLM:** load the stimulus video, pick a provider, paste an API key, run.
@@ -346,6 +379,7 @@ Full documentation publishes to GitHub Pages:
 | [Stimulus generation](https://mrhunsaker.github.io/Eye_gaze_tracking/stimulus.html) | Both generators: five-circle visual-field movie and tracking-grid movie |
 | [Recording guide](https://mrhunsaker.github.io/Eye_gaze_tracking/recording.html) | Calibration, synchronized capture, screen capture |
 | [Analysis guide](https://mrhunsaker.github.io/Eye_gaze_tracking/analysis.html) | Both engines, sensitivity controls, heat maps, gap report |
+| [Anonymization guide](https://mrhunsaker.github.io/Eye_gaze_tracking/anonymize.html) | Landmark-only video, per-frame landmark JSON, frame-by-frame LLM review |
 | [Refinement guide](https://mrhunsaker.github.io/Eye_gaze_tracking/refine.html) | LLM verification, consensus file, blind-spot plot |
 | [Fusion guide](https://mrhunsaker.github.io/Eye_gaze_tracking/fusion.html) | Ground-truth JSON scoring, vision-LLM setup, re-appearance events |
 | [Methods & accuracy](https://mrhunsaker.github.io/Eye_gaze_tracking/methods.html) | How gaze estimation works, and how far to trust it |
@@ -362,9 +396,11 @@ The same documents live in [`docs/`](docs/) in this repository.
 app/
   index.html        Session recorder (calibration → fullscreen synchronized record & play)
   analyze.html      Offline gaze analysis (landmarks + vision-LLM engines)
+  anonymize.html    Privacy step: landmark-only video + landmark JSON + frame-by-frame LLM review
   refine.html       LLM verification of the landmark track → consensus gaze, blind-spot plot, circle comparison
   fusion.html       Stimulus fusion (ground-truth JSON or vision LLM) and behavior scoring
   js/gaze.js        Face Landmarker loading, gaze features, calibration fit, scan loop, fixations
+  js/anonymize.js   Anonymized-frame renderer/recorder, landmark compaction, LLM review, re-plot
   js/plots.js       Timeline plot, heat map + zone accumulation, gap analysis
   js/llm.js         Provider adapters (OpenRouter/OpenAI/Anthropic/Gemini/Ollama-local), prompts, ground-truth + LLM fusion scoring
   js/refine.js      Refinement prompt, consensus engine (correction field + gap fill), coverage plot
@@ -380,6 +416,9 @@ docs/               Documentation site (published to GitHub Pages)
 ## Privacy & security
 
 - Webcam video, gaze features, and all analysis stay on the laptop. Nothing is uploaded.
+- The **Anonymize** tab makes cloud LLM refinement possible without face imagery: the
+  upload-safe artifact is a landmark-only video (dots on a blank background), and the
+  per-frame landmark JSON stays local.
 - API keys come from a local `.env` file (gitignored, read only by `uv run serve.py`) or
   are pasted into the page; either way they are held in the browser only.
 - Ground-truth fusion (stim-generate JSON) sends nothing anywhere. Vision-LLM fusion sends
