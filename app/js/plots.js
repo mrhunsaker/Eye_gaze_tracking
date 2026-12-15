@@ -70,9 +70,9 @@ const Heatmap = {
     let max = 0;
     for (const v of blurred) max = Math.max(max, v);
     let activeCells = 0, sum = 0;
-    for (const v of blurred) {
-      sum += v;
-      if (max > 0 && v / max > this.COLOR_CUTOFF) activeCells++;
+    for (let i = 0; i < total.length; i++) {
+      sum += blurred[i];
+      if (total[i] > 0) activeCells++;
     }
     const coverage = activeCells / (COLS * ROWS);
     const band = (from, to, axis) => {
@@ -140,8 +140,9 @@ function paintHeatmap(ctx, grid, W, H, fixedMax) {
   const cellW = W / Heatmap.COLS, cellH = H / Heatmap.ROWS;
   for (let r = 0; r < Heatmap.ROWS; r++) {
     for (let c = 0; c < Heatmap.COLS; c++) {
-      const t = blurred[r * Heatmap.COLS + c] / max;
-      if (t <= 0.02) continue;
+      const i = r * Heatmap.COLS + c;
+      if (grid[i] <= 0) continue;
+      const t = blurred[i] / max;
       ctx.fillStyle = colormap(t);
       ctx.fillRect(c * cellW, r * cellH, cellW + 1, cellH + 1);
     }

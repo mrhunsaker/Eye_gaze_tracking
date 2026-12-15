@@ -88,7 +88,7 @@ const Accessible = {
       return `No valid gaze samples were available, so no coverage can be described (${who}). Check that analysis produced valid samples before interpreting the plots.`;
     }
     const emptyDesc = density
-      ? `show no color (below the heat map's 2% display cutoff)`
+      ? `show no color (never fixated)`
       : `received no gaze at all`;
     parts.push(`Across ${who}, gaze landed in ${cells - empty.length} of ${cells} screen regions (${this.pct((cells - empty.length) / cells)}); ${empty.length} region${empty.length === 1 ? "" : "s"} ${emptyDesc}.`);
     if (empty.length) {
@@ -96,7 +96,7 @@ const Accessible = {
         .slice(0, 12)
         .map((e) => `${this.regionName(e.c, e.r, cols, rows)} (x ${this.bandBounds(e.c, cols, "from left")}, y ${this.bandBounds(e.r, rows, "from top")})`);
       const more = empty.length > 12 ? ` — and ${empty.length - 12} more` : "";
-      parts.push(`${density ? "Colorless regions" : "Regions with no gaze"}: ${names.join("; ")}${more}.`);
+      parts.push(`${density ? "Never-fixated regions" : "Regions with no gaze"}: ${names.join("; ")}${more}.`);
       const colClusters = {}, rowClusters = {};
       for (const e of empty) {
         const cb = e.c < cols / 3 ? "left" : e.c >= (2 * cols) / 3 ? "right" : "center";
@@ -112,7 +112,7 @@ const Accessible = {
       }
     } else {
       parts.push(density
-        ? "Every screen region shows at least some color, so no field gap is suggested by this grid."
+        ? "Every screen region has at least one fixation, so no field gap is suggested by this grid."
         : "Every screen region received at least some gaze, so no field gap is suggested by this grid.");
     }
     parts.push(density
@@ -128,7 +128,7 @@ const Accessible = {
   describeHeatmap({ nSessions, coverage, thirds, gaps, emptyCellPct, engineNote }) {
     const parts = [];
     const who = nSessions === 1 ? "1 analyzed session" : `${nSessions} analyzed sessions`;
-    parts.push(`Across ${who}, gaze shows color within ${this.pct(coverage)} of the fine screen grid (the heat map's 2% color cutoff); ${this.pct(emptyCellPct)} of cells show no color (never or negligibly fixated).`);
+    parts.push(`Across ${who}, gaze landed within ${this.pct(coverage)} of the fine screen grid; ${this.pct(emptyCellPct)} of cells were never fixated (no color).`);
     if (thirds) {
       parts.push(`Gaze was distributed horizontally as left ${this.pct(thirds.left)}, center ${this.pct(thirds.centerCol)}, right ${this.pct(thirds.right)} of gaze density, and vertically as top ${this.pct(thirds.top)}, center ${this.pct(thirds.centerRow)}, bottom ${this.pct(thirds.bottom)}.`);
     }
