@@ -47,7 +47,9 @@ fixation and **never fades or vanishes**, however faint; brightness and redness 
 the session's peak density. In this session the student never looked toward the **lower right**
 of the stimulus, so that quadrant stays colorless in every frame including the final full-session
 heatmap (identical to the analysis page's cumulative heat map) — a candidate lower-right
-visual-field blind spot, safe to share because the recording contains no face imagery.
+visual-field blind spot, safe to share because the recording contains no face imagery. On
+the final frames, every contiguous colorless region larger than three grid cells is
+outlined in bright magenta and labeled "blind spot," so gaps are obvious at a glance.
 
 ## Features
 
