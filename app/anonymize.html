@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eye Gaze Study — Anonymize (Landmark Video)</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site">
+  <h1>Eye Gaze Study — Anonymize</h1>
+  <p>Privacy step before LLM refinement: the student's webcam recording is turned into a <b>landmark-only video</b> — dots on a blank background, no face image — plus a per-frame landmark JSON. That video carries no identifying characteristics, so it can be uploaded to a more powerful LLM to verify and correct the recorded points; the LLM's JSON feeds the refine page's consensus machinery.</p>
+</header>
+<nav class="tabs">
+  <a href="index.html">1 · Record</a>
+  <a href="analyze.html">2 · Analyze gaze</a>
+  <a href="anonymize.html" class="active">3 · Anonymize</a>
+  <a href="refine.html">4 · Refine (LLM)</a>
+  <a href="fusion.html">5 · Stimulus fusion</a>
+</nav>
+
+<main>
+  <section class="card">
+    <h2>1 · Inputs</h2>
+    <p class="hint">Load the webcam <code>.webm</code> and its <code>.session.json</code>. A <code>.gaze.csv</code> from the analysis page is optional: with it, the saved landmark points are replotted as-is; without it, the landmarks are recalculated from the recording here (using the session calibration, if present) and plotted from scratch. Either way nothing identifying leaves this laptop.</p>
+    <div class="row">
+      <label class="field">Session folder <span class="hint">(recommended — fills in the inputs below automatically)</span>
+        <input type="file" id="folderPick" webkitdirectory>
+      </label>
+    </div>
+    <div class="row">
+      <label class="field">Webcam recording
+        <input type="file" id="webmFile" accept="video/*">
+      </label>
+      <label class="field">Session JSON
+        <input type="file" id="sessionFile" accept=".json">
+      </label>
+      <label class="field">Gaze CSV <span class="hint">(optional — otherwise landmarks are recalculated)</span>
+        <input type="file" id="gazeFile" accept=".csv,text/csv">
+      </label>
+    </div>
+    <p class="status" aria-live="polite" id="inputStatus"></p>
+  </section>
+
+  <section class="card">
+    <h2>2 · Build the anonymized landmark video</h2>
+    <p class="hint">Every frame is scanned with MediaPipe and redrawn on a blank canvas: a crosshair + trailing dots plot the recorded gaze point on a schematic of the stimulus screen, and an inset shows only eye-landmark dots (contours, corners, irises). The result is recorded to a new <code>.webm</code>. Landmark coordinates for every frame are saved as JSON (local use only). This runs in real time — it takes about as long as the recording.</p>
+    <div class="row">
+      <label class="field" style="flex-direction:row;align-items:center;gap:6px">
+        <input type="checkbox" id="fullLandmarks"> Also save full 478-landmark JSON <span class="hint">(large — stays on this laptop)</span>
+      </label>
+      <button id="buildBtn">Build anonymized video &amp; landmark JSON</button>
+      <button id="cancelBuildBtn" class="danger" disabled>Cancel</button>
+    </div>
+    <div class="progress" aria-hidden="true" style="margin-top:12px"><div id="buildProgress"></div></div>
+    <p class="status" aria-live="polite" id="buildStatus"></p>
+    <canvas id="previewCanvas" width="640" height="480" style="max-width:100%;margin-top:12px;border-radius:8px" role="img" aria-label="Preview of the anonymized landmark video: gaze crosshair on a gridded blank screen with an inset of eye landmark dots."></canvas>
+    <p class="status" aria-live="polite" id="saveStatus"></p>
+  </section>
+
+  <section class="card">
+    <h2>3 · Upload the anonymized video to a vision LLM (frame by frame)</h2>
+    <p class="hint">Each sampled frame of the <b>anonymized</b> video is sent to the vision model together with the recorded gaze values for that moment. The model judges the plotted track against the eye-landmark geometry and returns a per-frame JSON correction. For a fully local pass use <b>Ollama</b> (defaults to <code>qwen3-vl:latest</code>); for a stronger model, upload the downloaded <code>.anonymized.webm</code> to any cloud vision LLM — it contains no face image.</p>
+    <div class="row">
+      <label class="field">Provider
+        <select id="provider">
+          <option value="ollama" selected>Ollama (local — qwen3-vl)</option>
+          <option value="openrouter">OpenRouter (Kimi)</option>
+          <option value="openai">OpenAI (ChatGPT)</option>
+          <option value="anthropic">Anthropic (Claude)</option>
+          <option value="gemini">Google (Gemini)</option>
+        </select>
+      </label>
+      <label class="field">Model
+        <input type="text" id="model">
+      </label>
+      <label class="field">API key <span class="hint">(not needed for Ollama; or auto-loaded from a local <code>.env</code>)</span>
+        <input type="password" id="apiKey" placeholder="sk-…">
+      </label>
+      <label class="field" style="flex-direction:row;align-items:center;gap:6px;margin-top:22px">
+        <input type="checkbox" id="rememberKey"> Remember key on this laptop
+      </label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="field">Frame interval (ms)
+        <input type="number" id="interval" value="500" min="200" max="5000" step="100">
+      </label>
+      <label class="field">Min confidence to correct
+        <input type="number" id="minConf" value="0.5" min="0" max="1" step="0.05">
+      </label>
+      <button id="testBtn" class="secondary" type="button">Test connection</button>
+      <button id="reviewBtn" disabled>Send anonymized frames for review</button>
+    </div>
+    <div class="progress" aria-hidden="true" style="margin-top:12px"><div id="reviewProgress"></div></div>
+    <p class="status" aria-live="polite" id="reviewStatus"></p>
+    <details id="logBox" style="margin-top:10px">
+      <summary>Diagnostic log <span class="hint">(every model call: duration, result, and the raw reply on failure)</span></summary>
+      <pre id="logPre" style="max-height:280px;overflow:auto;white-space:pre-wrap;font-size:12px" aria-live="off">No calls yet.</pre>
+      <button id="saveLogBtn" class="secondary" type="button">Save diagnostic log</button>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>4 · Refined output — consensus, re-plotted video, exports</h2>
+    <p class="hint">The LLM's per-frame JSON is compared with the recorded landmark points exactly like the refine page: agreement anchors become a smooth correction field, disagreements correct the track, and gaps are re-filled. The corrected points can be re-plotted into a second anonymized video, and the consensus CSV/JSON are ready for the refine and fusion pages.</p>
+    <div class="summary" id="summary">Run the review to see the report.</div>
+    <div class="row" style="margin-top:12px">
+      <button id="exportCsvBtn" class="secondary" disabled>Export consensus gaze CSV</button>
+      <button id="exportJsonBtn" class="secondary" disabled>Export refine report JSON</button>
+      <button id="replotBtn" class="secondary" disabled>Re-plot refined anonymized video</button>
+      <button id="exportReviewBtn" class="secondary" disabled>Export LLM review JSON</button>
+    </div>
+    <canvas id="replotCanvas" width="640" height="480" style="display:none;max-width:100%;margin-top:12px;border-radius:8px" role="img" aria-label="Re-plotted anonymized landmark video with the LLM-corrected gaze track."></canvas>
+    <p class="status" aria-live="polite" id="replotStatus"></p>
+  </section>
+</main>
+
+<footer class="site">
+  The webcam recording never leaves this laptop. Only the anonymized landmark video — dots on a blank background, no face image — is ever sent to a vision model, and only when you run step 3.
+</footer>
+
+<script src="js/llm.js"></script>
+<script src="js/sessions.js"></script>
+<script src="js/gaze.js" type="module"></script>
+<script src="js/refine.js"></script>
+<script src="js/anonymize.js"></script>
+<script src="js/accessible.js"></script>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const status = (el, msg, cls) => { el.textContent = msg; el.className = "status" + (cls ? " " + cls : ""); };
+
+const L = window.Llm, R = window.Refine, A = window.Anonymize, G = window.GazeKit;
+let webmFile = null, sessionMeta = null, gazeRaw = [];
+let display = null, offsetMs = 0;
+let built = null;
+let consensus = null;
+let reviewResult = null;
+let landmarker = null;
+let buildCancel = null;
+
+const reviewLogLines = [];
+function reviewLog(msg) {
+  reviewLogLines.push(new Date().toISOString() + "  " + msg);
+  const pre = $("logPre");
+  pre.textContent = reviewLogLines.slice(-400).join("\n");
+  pre.scrollTop = pre.scrollHeight;
+}
+$("saveLogBtn").addEventListener("click", () => {
+  const blob = new Blob([reviewLogLines.join("\n") + "\n"], { type: "text/plain" });
+  download("anonymize-diagnostic-log.txt", blob);
+});
+
+const fmtTime = (ms) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+};
+function download(n, b) {
+  Sessions.save(n, b, sessionMeta && sessionMeta.session_dir,
+    (msg) => { status($("saveStatus"), msg, "ok"); });
+}
+function baseName(fname) {
+  return fname.replace(/\.(webm|mkv|mp4|json)$/i, "").replace(/\.session$/i, "");
+}
+
+const providerSel = $("provider"), modelInput = $("model"), keyInput = $("apiKey");
+const OLLAMA_DEFAULT_MODEL = "qwen3-vl:latest";
+function syncModelDefault() {
+  modelInput.value = providerSel.value === "ollama" ? OLLAMA_DEFAULT_MODEL : L.PROVIDERS[providerSel.value].defaultModel;
+  const saved = localStorage.getItem("gaze-llm-" + providerSel.value);
+  if (saved) keyInput.value = saved;
+  L.applyEnvPrefill({ provider: providerSel, keyInput, modelInput, statusEl: $("inputStatus") });
+}
+providerSel.addEventListener("change", syncModelDefault);
+syncModelDefault();
+keyInput.addEventListener("change", () => {
+  if ($("rememberKey").checked) localStorage.setItem("gaze-llm-" + providerSel.value, keyInput.value);
+});
+
+function checkInputs() {
+  const parts = [];
+  if (webmFile) parts.push("webcam recording");
+  if (sessionMeta) parts.push("session JSON");
+  if (gazeRaw.length) parts.push(`${gazeRaw.length} gaze samples (CSV)`);
+  status($("inputStatus"), parts.length ? "Loaded: " + parts.join(", ") + "." : "Load the webcam recording (session JSON and gaze CSV optional).", webmFile ? "ok" : "");
+  return !!webmFile;
+}
+
+async function loadWebm(f) {
+  if (!f) return false;
+  webmFile = f;
+  checkInputs();
+  return true;
+}
+$("webmFile").addEventListener("change", () => loadWebm($("webmFile").files[0] || null));
+
+async function loadSession(f) {
+  if (!f) return false;
+  try {
+    sessionMeta = JSON.parse(await f.text());
+    display = sessionMeta.display && sessionMeta.display.stageW > 0 && sessionMeta.display.dispW > 0 ? sessionMeta.display : null;
+    offsetMs = sessionMeta.offsetVideoStartAfterRecMs != null ? sessionMeta.offsetVideoStartAfterRecMs : 0;
+    checkInputs();
+    return true;
+  } catch (e) {
+    sessionMeta = null;
+    status($("inputStatus"), "Could not parse session JSON: " + e.message, "err");
+    return false;
+  }
+}
+$("sessionFile").addEventListener("change", () => loadSession($("sessionFile").files[0]));
+
+async function loadGaze(f) {
+  if (!f) return false;
+  const text = await f.text();
+  const lines = text.trim().split(/\r?\n/);
+  const header = lines[0].split(",");
+  const iRec = header.indexOf("tRecMs"), iVid = header.indexOf("tVideoMs"), iX = header.indexOf("x"), iY = header.indexOf("y"), iF = header.indexOf("face");
+  if (iX < 0 || iY < 0) {
+    status($("inputStatus"), "CSV must come from the analysis page export (needs x, y).", "err");
+    return false;
+  }
+  gazeRaw = lines.slice(1).map((l) => {
+    const p = l.split(",");
+    return {
+      t: iRec >= 0 ? parseFloat(p[iRec]) : parseFloat(p[iVid]),
+      x: parseFloat(p[iX]),
+      y: parseFloat(p[iY]),
+      face: iF < 0 ? true : p[iF] === "1",
+    };
+  }).filter((s) => isFinite(s.t) && isFinite(s.x) && isFinite(s.y)).sort((a, b) => a.t - b.t);
+  checkInputs();
+  return gazeRaw.length > 0;
+}
+$("gazeFile").addEventListener("change", () => loadGaze($("gazeFile").files[0]));
+
+function setInputFile(input, file) {
+  try {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+  } catch (e) { /* older browsers; state is still tracked in the variables */ }
+}
+
+$("folderPick").addEventListener("change", async () => {
+  const files = Array.from($("folderPick").files || []);
+  if (!files.length) return;
+  const notStimulus = (f) => !/\.stimulus\.webm$/i.test(f.name);
+  const webm = files.filter((f) => /\.webm$/i.test(f.name));
+  const webcam = webm.find(notStimulus) || webm[0] || null;
+  const session = files.find((f) => /\.session\.json$/i.test(f.name))
+    || files.find((f) => /\.json$/i.test(f.name) && !/timeline|report|stimulus|landmarks|review|anonymized/i.test(f.name))
+    || null;
+  const gaze = files.find((f) => /\.gaze\.csv$/i.test(f.name) && !/^consensus\./i.test(f.name))
+    || files.find((f) => /\.gaze\.csv$/i.test(f.name))
+    || files.find((f) => /\.csv$/i.test(f.name) && !/stimuli-gaze|fixations/i.test(f.name))
+    || null;
+  const results = await Promise.all([loadWebm(webcam), loadSession(session), gaze ? loadGaze(gaze) : Promise.resolve(false)]);
+  if (gaze) setInputFile($("gazeFile"), gaze);
+  if (webcam) setInputFile($("webmFile"), webcam);
+  if (session) setInputFile($("sessionFile"), session);
+  const missing = [];
+  if (!results[0]) missing.push("webcam .webm");
+  if (!results[1]) missing.push("session JSON (optional)");
+  if (!results[2]) missing.push("gaze CSV (optional — landmarks will be recalculated)");
+  status($("inputStatus"), missing.length
+    ? "Folder loaded. Missing/unreadable: " + missing.join(", ")
+    : "Folder loaded: webcam recording, session JSON, and " + gazeRaw.length + " gaze samples.", results[0] ? "ok" : "warn");
+});
+
+$("cancelBuildBtn").addEventListener("click", () => { if (buildCancel) buildCancel(); });
+
+$("buildBtn").addEventListener("click", async () => {
+  if (!checkInputs()) return status($("buildStatus"), "Load the webcam recording first.", "warn");
+  $("buildBtn").disabled = true;
+  $("cancelBuildBtn").disabled = false;
+  const t0 = performance.now();
+  try {
+    if (!landmarker) {
+      status($("buildStatus"), "Loading face landmark model…");
+      landmarker = await G.createLandmarker();
+    }
+    status($("buildStatus"), "Building anonymized landmark video (runs in real time — keep this tab visible)…");
+    built = await A.buildLandmarkVideo({
+      file: webmFile,
+      landmarker,
+      canvas: $("previewCanvas"),
+      width: 640,
+      gaze: gazeRaw.length ? gazeRaw : null,
+      sessionMeta,
+      full: $("fullLandmarks").checked,
+      onProgress: (t, dur) => {
+        $("buildProgress").style.width = (dur ? Math.min(100, Math.round((t / dur) * 100)) : 0) + "%";
+        status($("buildStatus"), `Building anonymized video… ${fmtTime(t)} / ${fmtTime(dur)}`);
+      },
+      setCancel: (fn) => { buildCancel = fn; },
+    });
+    $("buildProgress").style.width = "100%";
+    const label = (sessionMeta && sessionMeta.label) || baseName(webmFile.name);
+    const dir = sessionMeta && sessionMeta.session_dir ? sessionMeta.session_dir : null;
+    await Sessions.save(label + ".anonymized.webm", built.blob, dir,
+      (msg) => { status($("saveStatus"), msg, "ok"); });
+    const lmPayload = {
+      schema: 1,
+      kind: "eye-gaze-anonymized-landmarks",
+      created: new Date().toISOString(),
+      privacy: A.PRIVACY_NOTE,
+      label,
+      offsetVideoStartAfterRecMs: offsetMs,
+      coordinateSpace: built.displayUsed
+        ? "gaze normalized to the stimulus video rect"
+        : "gaze normalized to the capture stage (no display geometry recorded)",
+      source: built.recomputed ? "landmarks recalculated from the recording" : "gaze CSV replotted",
+      calibrated: built.calibrated,
+      frameCount: built.frames.length,
+      frames: built.frames,
+    };
+    download(label + ".landmarks.json", new Blob([JSON.stringify(lmPayload)], { type: "application/json" }));
+    if ($("fullLandmarks").checked) {
+      if (built.fullTruncated) {
+        status($("saveStatus"), "Full landmark JSON skipped: the recording has too many frames (>12000 landmark frames). The compact .landmarks.json was saved.", "warn");
+      } else {
+        const fullPayload = {
+          schema: 1,
+          kind: "eye-gaze-full-landmarks",
+          created: new Date().toISOString(),
+          privacy: A.PRIVACY_NOTE,
+          label,
+          frameCount: built.fullFrames.length,
+          frames: built.fullFrames,
+        };
+        download(label + ".landmarks-full.json", new Blob([JSON.stringify(fullPayload)], { type: "application/json" }));
+      }
+    }
+    if (built.recomputed) {
+      const rows = [["tRecMs", "tVideoMs", "x", "y", "face", "zone", "engine"]];
+      for (const p of built.computedGaze) {
+        rows.push([Math.round(p.t), Math.round(p.t - offsetMs), p.x.toFixed(4), p.y.toFixed(4), p.face ? 1 : 0, "", "landmarks-recomputed"]);
+      }
+      download(label + ".gaze.csv", new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv" }));
+    }
+    const secs = Math.round((performance.now() - t0) / 100) / 10;
+    const src = built.recomputed
+      ? `landmarks recalculated from the recording (${built.calibrated ? "calibrated" : "uncalibrated"})`
+      : `recorded gaze CSV replotted (${built.computedGaze.length ? "" : "no"} recomputation needed)`;
+    status($("buildStatus"), `Anonymized video ready in ${secs}s — ${src}. ${built.frames.length} landmark frames, ${fmtTime(built.durMs)} duration. The .anonymized.webm contains only dots on a blank background and is the file designed to be safe to upload.`, "ok");
+    $("reviewBtn").disabled = false;
+  } catch (e) {
+    status($("buildStatus"), "Build failed: " + e.message, "err");
+  }
+  $("buildBtn").disabled = false;
+  $("cancelBuildBtn").disabled = true;
+});
+
+$("testBtn").addEventListener("click", async () => {
+  const p = L.PROVIDERS[providerSel.value];
+  const key = keyInput.value.trim();
+  const model = modelInput.value.trim() || p.defaultModel;
+  status($("reviewStatus"), `Testing ${p.label} — asking for its model list at the configured endpoint…`);
+  $("testBtn").disabled = true;
+  try {
+    const r = await p.probe({ key, model });
+    status($("reviewStatus"), `${p.label} (${model}): ${r.ok ? "reachable — " + r.detail : "FAILED — " + r.detail}${r.ms != null ? " [" + r.ms + "ms]" : ""}`, r.ok ? "ok" : "err");
+  } catch (e) {
+    status($("reviewStatus"), `Test failed: ${e.message}`, "err");
+  }
+  $("testBtn").disabled = false;
+});
+
+$("reviewBtn").addEventListener("click", async () => {
+  if (!built) return status($("reviewStatus"), "Build the anonymized video first (step 2).", "warn");
+  const provider = L.PROVIDERS[providerSel.value];
+  const key = keyInput.value.trim();
+  if (!key && !provider.keyOptional) return status($("reviewStatus"), "Enter an API key for the selected provider.", "warn");
+  if ($("rememberKey").checked) localStorage.setItem("gaze-llm-" + providerSel.value, key);
+  const model = modelInput.value.trim() || provider.defaultModel;
+
+  $("reviewBtn").disabled = true;
+  try {
+    const samples = built.recomputed ? built.computedGaze : gazeRaw;
+    const intervalMs = Math.max(200, parseInt($("interval").value) || 500);
+    status($("reviewStatus"), `Sending anonymized frames to ${provider.label} (${model})…`);
+    reviewResult = await A.reviewFrames({
+      blob: built.blob,
+      provider,
+      key,
+      model,
+      intervalMs,
+      samples,
+      parseJson: (t) => L.parseJson(t),
+      onStatus: (msg) => status($("reviewStatus"), msg),
+      onProgress: (t, dur) => {
+        $("reviewProgress").style.width = (dur ? Math.min(100, Math.round((t / dur) * 100)) : 0) + "%";
+      },
+      onLog: reviewLog,
+    });
+    const rr = reviewResult;
+    if (!rr.estimates.length) {
+      status($("reviewStatus"), `All ${rr.frameCount} review calls failed — last error: ${String(rr.lastErr).slice(0, 300)}. Use Test connection and the diagnostic log below.`, "err");
+      return;
+    }
+    const okOnScreen = rr.estimates.filter((e) => e.attention === "on_screen").length;
+    const trackOkCount = rr.details.filter((d) => d.ok && d.trackOk).length;
+    status($("reviewStatus"), `Review done: ${rr.frameCount} frames sent, ${rr.estimates.length} usable replies (${okOnScreen} on-screen), ${rr.failCount} failed. The model confirmed the recorded track on ${trackOkCount} of ${rr.details.filter((d) => d.ok).length} frames. Building consensus…`, rr.failCount ? "warn" : "ok");
+
+    const minConf = parseFloat($("minConf").value);
+    consensus = R.buildConsensus(samples, rr.estimates, { vlmMinConfidence: isFinite(minConf) ? minConf : 0.5 });
+    const st = consensus.stats;
+    const lines = [];
+    lines.push(`Consensus built from ${st.nOriginal} recorded samples and ${st.anchors} usable LLM anchors (${okOnScreen} on-screen frames).`);
+    lines.push(`Agreement (LLM vs recorded track within 12% of screen): ${st.agreementPct != null ? Math.round(st.agreementPct * 100) + "%" : "n/a"} — disagreements are where the LLM corrected the track.`);
+    lines.push(`Corrections applied: ${st.nCorrected} samples (mean shift ${(st.meanCorrection * 100).toFixed(1)}% of screen, max ${(st.maxCorrection * 100).toFixed(1)}%).`);
+    lines.push(`Gaps re-filled from the LLM: ${st.nVlm} samples; still marked away/no-data: ${st.nAway}.`);
+    $("summary").textContent = lines.join("\n");
+    $("exportCsvBtn").disabled = false;
+    $("exportJsonBtn").disabled = false;
+    $("exportReviewBtn").disabled = false;
+    $("replotBtn").disabled = false;
+  } catch (e) {
+    status($("reviewStatus"), "Review failed: " + e.message, "err");
+  }
+  $("reviewBtn").disabled = false;
+  $("reviewProgress").style.width = "0%";
+});
+
+$("exportCsvBtn").addEventListener("click", () => {
+  if (!consensus) return;
+  const rows = [["tRecMs", "tVideoMs", "x", "y", "xOriginal", "yOriginal", "face", "source", "confidence"]];
+  for (const s of consensus.samples) {
+    rows.push([
+      Math.round(s.t), Math.round(s.t - offsetMs),
+      s.x != null ? s.x.toFixed(4) : "", s.y != null ? s.y.toFixed(4) : "",
+      s.x0 != null ? s.x0.toFixed(4) : "", s.y0 != null ? s.y0.toFixed(4) : "",
+      s.face ? 1 : 0, s.source, s.confidence != null ? s.confidence.toFixed(2) : "",
+    ]);
+  }
+  download("consensus.gaze.csv", new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv" }));
+});
+
+$("exportJsonBtn").addEventListener("click", () => {
+  if (!consensus) return;
+  const payload = {
+    schema: 1,
+    kind: "eye-gaze-anonymize-refine-report",
+    offsetVideoStartAfterRecMs: offsetMs,
+    display,
+    stats: consensus.stats,
+    anchors: consensus.anchors.map((a) => ({ t: Math.round(a.t), ox: +a.ox.toFixed(4), oy: +a.oy.toFixed(4), conf: +a.conf.toFixed(2), agree: a.agree, dist: a.dist != null ? +a.dist.toFixed(4) : null })),
+    samples: consensus.samples.map((s) => ({
+      tRecMs: Math.round(s.t), tVideoMs: Math.round(s.t - offsetMs),
+      x: s.x != null ? +s.x.toFixed(4) : null, y: s.y != null ? +s.y.toFixed(4) : null,
+      x0: s.x0 != null ? +s.x0.toFixed(4) : null, y0: s.y0 != null ? +s.y0.toFixed(4) : null,
+      face: s.face, source: s.source, confidence: s.confidence,
+    })),
+  };
+  download("anonymize-refine-report.json", new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+});
+
+$("exportReviewBtn").addEventListener("click", () => {
+  if (!reviewResult) return;
+  const payload = {
+    schema: 1,
+    kind: "eye-gaze-anonymize-llm-review",
+    created: new Date().toISOString(),
+    provider: providerSel.value,
+    model: modelInput.value.trim() || L.PROVIDERS[providerSel.value].defaultModel,
+    intervalMs: reviewResult.intervalMs,
+    frameCount: reviewResult.frameCount,
+    failCount: reviewResult.failCount,
+    frames: reviewResult.details,
+  };
+  download("anonymize-llm-review.json", new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+});
+
+$("replotBtn").addEventListener("click", async () => {
+  if (!consensus || !built || !webmFile) return status($("replotStatus"), "Build the video and run the review first.", "warn");
+  $("replotBtn").disabled = true;
+  $("replotCanvas").style.display = "";
+  try {
+    status($("replotStatus"), "Re-plotting the anonymized video with the corrected track (runs in real time)…");
+    const samples = consensus.samples.map((s) => ({
+      t: s.t, x: s.x, y: s.y, x0: s.x0, y0: s.y0,
+      face: s.face && s.x != null && Number.isFinite(s.x) && Number.isFinite(s.y),
+    }));
+    const res = await A.replotVideo({
+      file: webmFile,
+      frames: built.frames,
+      samples,
+      canvas: $("replotCanvas"),
+      width: built.width,
+      onProgress: (t, dur) => {
+        status($("replotStatus"), `Re-plotting… ${fmtTime(t)} / ${fmtTime(dur)}`);
+      },
+    });
+    const label = (sessionMeta && sessionMeta.label) || baseName(webmFile.name);
+    download(label + ".anonymized-refined.webm", res.blob);
+    status($("replotStatus"), "Refined anonymized video ready — corrected crosshair in white, the original recorded point in gray where they differ.", "ok");
+  } catch (e) {
+    status($("replotStatus"), "Re-plot failed: " + e.message, "err");
+  }
+  $("replotBtn").disabled = false;
+});
+</script>
+</body>
+</html>
