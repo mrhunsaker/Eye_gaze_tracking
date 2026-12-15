@@ -176,89 +176,45 @@ Answer with ONLY a JSON object:
     }
   },
 
-  _blurGrid(grid, cols, rows, passes) {
-    let src = grid;
-    for (let p = 0; p < passes; p++) {
-      const dst = new Float32Array(src.length);
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          let sum = 0;
-          let cnt = 0;
-          for (let dy = -1; dy <= 1; dy++) {
-            for (let dx = -1; dx <= 1; dx++) {
-              const nx = x + dx;
-              const ny = y + dy;
-              if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
-              sum += src[ny * cols + nx];
-              cnt++;
-            }
-          }
-          dst[y * cols + x] = sum / cnt;
-        }
-      }
-      src = dst;
+  async buildHeatmapAnimationFrames(opts) {
+    const frames = opts.frames || [];
+    if (!frames.length) throw new Error("no animation frames were captured — build the anonymized video first");
+    if (typeof Heatmap === "undefined" || typeof paintHeatmap !== "function") {
+      throw new Error("heatmap module (js/plots.js) is not loaded");
     }
-    return src;
-  },
-
-  _heatColor(v) {
-    const hue = 240 * (1 - Math.min(1, Math.max(0, v)));
-    return "hsl(" + hue.toFixed(0) + ", 90%, 50%)";
-  },
-
-  async renderHeatmapFrames(samples, W, H, opts) {
-    opts = opts || {};
-    const nFrames = Math.max(2, Math.min(10, Math.round(opts.frames || 8)));
-    const pts = (samples || [])
+    const pts = (opts.samples || [])
       .filter((s) => s.face && Number.isFinite(s.x) && Number.isFinite(s.y))
       .sort((a, b) => a.t - b.t);
-    const out = [];
-    if (!pts.length) return out;
-    const cols = 64;
-    const rows = Math.max(8, Math.round(cols * H / W));
-    const gridAll = new Float32Array(cols * rows);
-    for (const s of pts) {
-      const cx = Math.min(cols - 1, Math.max(0, Math.floor(s.x * cols)));
-      const cy = Math.min(rows - 1, Math.max(0, Math.floor(s.y * rows)));
-      gridAll[cy * cols + cx] += 1;
-    }
-    const blurredAll = this._blurGrid(gridAll, cols, rows, 2);
-    let maxAll = 0;
-    for (let i = 0; i < blurredAll.length; i++) maxAll = Math.max(maxAll, blurredAll[i]);
-    if (maxAll <= 0) return out;
+    if (!pts.length) throw new Error("no face-valid gaze samples in the loaded data");
+    const times = (opts.times || []).slice();
+    while (times.length < frames.length) times.push(Infinity);
+    const W = opts.width;
+    const H = opts.height;
     const canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext("2d");
-    for (let f = 0; f < nFrames; f++) {
-      const frac = (f + 1) / nFrames;
-      const upto = Math.max(1, Math.ceil(frac * pts.length));
-      const grid = new Float32Array(cols * rows);
-      for (let i = 0; i < upto; i++) {
-        const cx = Math.min(cols - 1, Math.max(0, Math.floor(pts[i].x * cols)));
-        const cy = Math.min(rows - 1, Math.max(0, Math.floor(pts[i].y * rows)));
-        grid[cy * cols + cx] += 1;
-      }
-      const blurred = this._blurGrid(grid, cols, rows, 2);
-      this._drawGrid(ctx, W, H);
-      for (let gy = 0; gy < rows; gy++) {
-        for (let gx = 0; gx < cols; gx++) {
-          const v = blurred[gy * cols + gx] / maxAll;
-          if (v < 0.06) continue;
-          ctx.globalAlpha = Math.min(0.62, 0.12 + v * 0.9);
-          ctx.fillStyle = this._heatColor(v);
-          ctx.fillRect(gx * W / cols, gy * H / rows, Math.ceil(W / cols) + 1, Math.ceil(H / rows) + 1);
-        }
-      }
-      ctx.globalAlpha = 1;
+    const grids = Heatmap.progressiveGrids(pts, times);
+    const out = [];
+    for (let k = 0; k < frames.length; k++) {
+      const bmp = await createImageBitmap(frames[k]);
+      ctx.drawImage(bmp, 0, 0, W, H);
+      bmp.close();
+      paintHeatmap(ctx, grids[k], W, H);
+      const isLast = k === frames.length - 1;
       ctx.fillStyle = "rgba(255,255,255,0.8)";
       ctx.font = Math.max(11, Math.round(W * 0.022)) + "px sans-serif";
-      ctx.fillText("cumulative gaze heatmap — " + Math.round(frac * 100) + "% of session", W * 0.02, W * 0.032);
+      ctx.fillText(isLast
+        ? "cumulative gaze heatmap — full session (matches the analysis heatmap)"
+        : "cumulative gaze heatmap — " + (Number.isFinite(times[k])
+          ? "up to t=" + (times[k] / 1000).toFixed(1) + "s"
+          : "full session"),
+        W * 0.02, W * 0.032);
       ctx.fillStyle = "rgba(255,255,255,0.55)";
       ctx.font = Math.max(10, Math.round(W * 0.018)) + "px sans-serif";
       ctx.fillText("no color = never fixated (blind spot)", W * 0.02, W * 0.058);
       const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
-      if (blob) out.push({ blob, ms: f === nFrames - 1 ? 1200 : 600 });
+      if (blob) out.push({ blob });
     }
     return out;
   },
@@ -343,6 +299,7 @@ Answer with ONLY a JSON object:
       const animSpeed = Math.max(1, Math.min(100, Math.round(opts.animationSpeed || 10)));
       const captureMs = animSpeed * 100;
       const animFramePromises = [];
+      const animFrameTimes = [];
       let animTruncated = false;
       let lastCaptureT = -1e12;
 
@@ -360,6 +317,7 @@ Answer with ONLY a JSON object:
           await new Promise((r) => setTimeout(r, 350));
           const rec = await stop();
           const animFrames = (await Promise.all(animFramePromises)).filter(Boolean);
+          while (animFrameTimes.length > animFrames.length) animFrameTimes.pop();
           resolve(Object.assign(rec, { animFrames, scanSummary }));
         };
         if (opts.setCancel) {
@@ -394,6 +352,7 @@ Answer with ONLY a JSON object:
           if (ts - lastCaptureT >= captureMs) {
             lastCaptureT = ts;
             if (animFramePromises.length < 1200) {
+              animFrameTimes.push(ts);
               animFramePromises.push(new Promise((res) => canvas.toBlob((b) => res(b), "image/png")));
             } else {
               animTruncated = true;
@@ -421,6 +380,7 @@ Answer with ONLY a JSON object:
         fullFrames,
         fullTruncated,
         animFrames: result.animFrames,
+        animFrameTimes,
         animWidth: W,
         animHeight: H,
         animSpeed,

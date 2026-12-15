@@ -43,8 +43,9 @@ beyond a static file host.
   `<label>.anonymized.webm`, the artifact designed to be safe to upload, with a
   **Save animation** button that exports the same drawing as a sped-up WebM clip at a chosen
   speed-up (default 10×, full-quality lossless frames) and an **Export animation + heatmap**
-  button that appends frames building the cumulative gaze heatmap up on the same screen,
-  ending on the full-session heatmap (uncolored areas were never fixated). It replots the
+  button that overlays the cumulative gaze heatmap on the same screen as it develops frame
+  by frame — the final frame is the full-session heatmap, identical to the analysis page's
+  cumulative heatmap (uncolored areas were never fixated). It replots the
   saved gaze CSV as-is **or** recalculates landmarks from the recording (calibration
   applied), saves per-frame landmark JSON, and can send the anonymized frames **frame by
   frame** to a vision LLM together with the recorded points (Ollama `qwen3-vl` locally by

@@ -22,7 +22,7 @@
 <pre class="mermaid" role="img" aria-label="Diagram: Artifacts by producing page">
 ---
 accTitle: Artifacts by producing page
-accDescr: Flowchart of artifacts grouped by the page that writes them. The recorder writes the webcam webm, the session JSON, the calibration JSON, and the optional stimulus capture. The analyzer writes the gaze and fixations CSVs and the cumulative heat map PNG. The anonymize step writes the anonymized landmark video, the sped-up animation WebM clip, the animation plus cumulative-heatmap WebM clip, the landmark JSON, the refined anonymized video, and the anonymize reports. The refine page writes the consensus CSV, the refine report, and the coverage PNG. Fusion writes the fusion report, the gaze-object binding CSV, and the stimulus timeline cache. Per-session artifacts all land in the session folder; cross-session and fusion exports without a single session go to an analysis folder.
+accDescr: Flowchart of artifacts grouped by the page that writes them. The recorder writes the webcam webm, the session JSON, the calibration JSON, and the optional stimulus capture. The analyzer writes the gaze and fixations CSVs and the cumulative heat map PNG. The anonymize step writes the anonymized landmark video, the sped-up animation WebM clip, the animation plus cumulative-heatmap WebM clip, whose heatmap develops with the animation and ends on the full-session heatmap identical to the analyzer's PNG, the landmark JSON, the refined anonymized video, and the anonymize reports. The refine page writes the consensus CSV, the refine report, and the coverage PNG. Fusion writes the fusion report, the gaze-object binding CSV, and the stimulus timeline cache. Per-session artifacts all land in the session folder; cross-session and fusion exports without a single session go to an analysis folder.
 ---
 
 flowchart LR
@@ -92,9 +92,10 @@ bridge/tip), and a timecode. This is
 the artifact designed to be safe to upload to a cloud vision LLM. The anonymize step can
 also write <code>&lt;label&gt;.anonymized-animation.webm</code>, a sped-up WebM clip of the same
 landmark-only frames at a chosen speed-up (default 10×, lossless frame snapshots), and
-<code>&lt;label&gt;.anonymized-heatmap.webm</code>, which appends frames that build the
-cumulative gaze heatmap up on the same gridded screen and ends on the full-session heatmap
-(areas without color were never fixated). The landmarks JSON stores
+<code>&lt;label&gt;.anonymized-heatmap.webm</code>, where the cumulative gaze heatmap
+develops in step with the animation — each frame shows the heatmap accumulated up to that
+moment, and the final frame is the full-session heatmap, identical to the analysis page's
+<code>cumulative-heatmap.png</code> (areas without color were never fixated). The landmarks JSON stores
 per-frame data locally (<code>privacy</code>, <code>label</code>,
 <code>offsetVideoStartAfterRecMs</code>, <code>coordinateSpace</code>, <code>source</code>
 — "gaze CSV replotted" or "landmarks recalculated from the recording" — <code>calibrated</code>,

@@ -55,6 +55,25 @@ const Heatmap = {
     }
     return g;
   },
+
+  progressiveGrids(sortedPts, times) {
+    const grids = [];
+    const grid = this.newGrid();
+    let pi = 0;
+    for (let k = 0; k < times.length; k++) {
+      while (pi < sortedPts.length && sortedPts[pi].t <= times[k]) {
+        this.accumulate(grid, [sortedPts[pi]]);
+        pi++;
+      }
+      grids.push(Float32Array.from(grid));
+    }
+    while (pi < sortedPts.length) {
+      this.accumulate(grid, [sortedPts[pi]]);
+      pi++;
+    }
+    if (grids.length) grids[grids.length - 1] = grid;
+    return grids;
+  },
 };
 
 function colormap(t) {
@@ -62,6 +81,23 @@ function colormap(t) {
   const r = Math.round(255 * Math.min(1, t * 2));
   const g = Math.round(255 * Math.min(1, (1 - t) * 2));
   return `rgba(${r},${g},40,${(0.15 + 0.75 * t).toFixed(3)})`;
+}
+
+function paintHeatmap(ctx, grid, W, H) {
+  const blurred = Heatmap.blur(grid, 2);
+  let max = 0;
+  for (const v of blurred) max = Math.max(max, v);
+  if (max <= 0) return { max: 0 };
+  const cellW = W / Heatmap.COLS, cellH = H / Heatmap.ROWS;
+  for (let r = 0; r < Heatmap.ROWS; r++) {
+    for (let c = 0; c < Heatmap.COLS; c++) {
+      const t = blurred[r * Heatmap.COLS + c] / max;
+      if (t <= 0.02) continue;
+      ctx.fillStyle = colormap(t);
+      ctx.fillRect(c * cellW, r * cellH, cellW + 1, cellH + 1);
+    }
+  }
+  return { max };
 }
 
 function drawHeatmap(canvas, grids) {
@@ -74,20 +110,7 @@ function drawHeatmap(canvas, grids) {
 
   const total = new Float32Array(Heatmap.COLS * Heatmap.ROWS);
   for (const g of grids) for (let i = 0; i < total.length; i++) total[i] += g[i];
-  const blurred = Heatmap.blur(total, 2);
-  let max = 0;
-  for (const v of blurred) max = Math.max(max, v);
-  if (max <= 0) max = 1;
-
-  const cellW = W / Heatmap.COLS, cellH = H / Heatmap.ROWS;
-  for (let r = 0; r < Heatmap.ROWS; r++) {
-    for (let c = 0; c < Heatmap.COLS; c++) {
-      const t = blurred[r * Heatmap.COLS + c] / max;
-      if (t <= 0.02) continue;
-      ctx.fillStyle = colormap(t);
-      ctx.fillRect(c * cellW, r * cellH, cellW + 1, cellH + 1);
-    }
-  }
+  paintHeatmap(ctx, total, W, H);
 
   const sum = total.reduce((a, b) => a + b, 0);
   const activeCells = total.filter((v) => v > 0).length;
