@@ -56,6 +56,13 @@ const Heatmap = {
     return g;
   },
 
+  blurredMax(grid) {
+    let max = 0;
+    const blurred = this.blur(grid, 2);
+    for (const v of blurred) max = Math.max(max, v);
+    return max;
+  },
+
   progressiveGrids(sortedPts, times) {
     const grids = [];
     const grid = this.newGrid();
@@ -83,10 +90,14 @@ function colormap(t) {
   return `rgba(${r},${g},40,${(0.15 + 0.75 * t).toFixed(3)})`;
 }
 
-function paintHeatmap(ctx, grid, W, H) {
+function paintHeatmap(ctx, grid, W, H, fixedMax) {
   const blurred = Heatmap.blur(grid, 2);
   let max = 0;
-  for (const v of blurred) max = Math.max(max, v);
+  if (Number.isFinite(fixedMax)) {
+    max = fixedMax;
+  } else {
+    for (const v of blurred) max = Math.max(max, v);
+  }
   if (max <= 0) return { max: 0 };
   const cellW = W / Heatmap.COLS, cellH = H / Heatmap.ROWS;
   for (let r = 0; r < Heatmap.ROWS; r++) {
