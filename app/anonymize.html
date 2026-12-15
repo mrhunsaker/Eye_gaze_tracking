@@ -266,9 +266,9 @@ function setInputFile(input, file) {
 $("folderPick").addEventListener("change", async () => {
   const files = Array.from($("folderPick").files || []);
   if (!files.length) return;
-  const notStimulus = (f) => !/\.stimulus\.webm$/i.test(f.name);
+  const notStimulus = (f) => !/(\.stimulus|\.anonymized|\.anonymized-refined)\.webm$/i.test(f.name);
   const webm = files.filter((f) => /\.webm$/i.test(f.name));
-  const webcam = webm.find(notStimulus) || webm[0] || null;
+  const webcam = webm.find(notStimulus) || null;
   const session = files.find((f) => /\.session\.json$/i.test(f.name))
     || files.find((f) => /\.json$/i.test(f.name) && !/timeline|report|stimulus|landmarks|review|anonymized/i.test(f.name))
     || null;
