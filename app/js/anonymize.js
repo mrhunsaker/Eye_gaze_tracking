@@ -203,7 +203,7 @@ Answer with ONLY a JSON object:
     return "hsl(" + hue.toFixed(0) + ", 90%, 50%)";
   },
 
-  renderHeatmapFrames(samples, W, H, opts) {
+  async renderHeatmapFrames(samples, W, H, opts) {
     opts = opts || {};
     const nFrames = Math.max(2, Math.min(10, Math.round(opts.frames || 8)));
     const pts = (samples || [])
@@ -226,7 +226,7 @@ Answer with ONLY a JSON object:
     const canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const ctx = canvas.getContext("2d");
     for (let f = 0; f < nFrames; f++) {
       const frac = (f + 1) / nFrames;
       const upto = Math.max(1, Math.ceil(frac * pts.length));
@@ -254,10 +254,8 @@ Answer with ONLY a JSON object:
       ctx.fillStyle = "rgba(255,255,255,0.55)";
       ctx.font = Math.max(10, Math.round(W * 0.018)) + "px sans-serif";
       ctx.fillText("no color = never fixated (blind spot)", W * 0.02, W * 0.058);
-      const d = ctx.getImageData(0, 0, W, H).data;
-      const idx = new Uint8Array(W * H);
-      for (let p = 0, q = 0; p < d.length; p += 4, q++) idx[q] = this._quantize(d[p], d[p + 1], d[p + 2]);
-      out.push({ width: W, height: H, indices: idx, delayCs: f === nFrames - 1 ? 120 : 60 });
+      const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
+      if (blob) out.push({ blob, ms: f === nFrames - 1 ? 1200 : 600 });
     }
     return out;
   },
@@ -341,13 +339,7 @@ Answer with ONLY a JSON object:
 
       const animSpeed = Math.max(1, Math.min(100, Math.round(opts.animationSpeed || 10)));
       const captureMs = animSpeed * 100;
-      const animW = Math.max(2, Math.round(W / 2));
-      const animH = Math.max(2, Math.round(H / 2));
-      const animCanvas = document.createElement("canvas");
-      animCanvas.width = animW;
-      animCanvas.height = animH;
-      const actx = animCanvas.getContext("2d", { willReadFrequently: true });
-      const animFrames = [];
+      const animFramePromises = [];
       let animTruncated = false;
       let lastCaptureT = -1e12;
 
@@ -362,7 +354,9 @@ Answer with ONLY a JSON object:
           settled = true;
           video.pause();
           await new Promise((r) => setTimeout(r, 350));
-          resolve(await stop());
+          const rec = await stop();
+          const animFrames = (await Promise.all(animFramePromises)).filter(Boolean);
+          resolve(Object.assign(rec, { animFrames }));
         };
         if (opts.setCancel) {
           opts.setCancel(() => { if (cancelScan) cancelScan(); settle(); });
@@ -395,12 +389,8 @@ Answer with ONLY a JSON object:
           this.drawAnonFrame(ctx, W, H, lm, gp, trail, ts, null);
           if (ts - lastCaptureT >= captureMs) {
             lastCaptureT = ts;
-            if (animFrames.length < 1200) {
-              actx.drawImage(canvas, 0, 0, animW, animH);
-              const d = actx.getImageData(0, 0, animW, animH).data;
-              const idx = new Uint8Array(animW * animH);
-              for (let p = 0, q = 0; p < d.length; p += 4, q++) idx[q] = this._quantize(d[p], d[p + 1], d[p + 2]);
-              animFrames.push({ width: animW, height: animH, indices: idx });
+            if (animFramePromises.length < 1200) {
+              animFramePromises.push(new Promise((res) => canvas.toBlob((b) => res(b), "image/png")));
             } else {
               animTruncated = true;
             }
@@ -425,7 +415,9 @@ Answer with ONLY a JSON object:
         frames,
         fullFrames,
         fullTruncated,
-        animFrames,
+        animFrames: result.animFrames,
+        animWidth: W,
+        animHeight: H,
         animSpeed,
         animTruncated,
         computedGaze: computed,
@@ -511,118 +503,29 @@ Answer with ONLY a JSON object:
     }
   },
 
-  _gifColorTable() {
-    if (this._gifCt) return this._gifCt;
-    const ct = new Uint8Array(256 * 3);
-    let j = 0;
-    for (let r = 0; r < 6; r++) {
-      for (let g = 0; g < 6; g++) {
-        for (let b = 0; b < 6; b++) {
-          ct[j++] = r * 51;
-          ct[j++] = g * 51;
-          ct[j++] = b * 51;
-        }
-      }
+  async recordAnimationWebm(opts) {
+    const frames = opts.frames || [];
+    if (!frames.length) throw new Error("no animation frames were captured — build the anonymized video first");
+    const canvas = document.createElement("canvas");
+    canvas.width = opts.width;
+    canvas.height = opts.height;
+    const ctx = canvas.getContext("2d");
+    const { recorder, stop } = this.recordCanvas(canvas);
+    const defaultMs = Math.max(40, Math.round(1000 / (opts.fps || 10)));
+    let scheduled = performance.now();
+    for (let k = 0; k < frames.length; k++) {
+      const f = frames[k];
+      const bmp = await createImageBitmap(f.blob || f);
+      const wait = scheduled - performance.now();
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      bmp.close();
+      scheduled += Math.max(40, Math.round(f.ms || defaultMs));
+      if (opts.onProgress) opts.onProgress(k + 1, frames.length);
     }
-    this._gifCt = ct;
-    return ct;
-  },
-
-  _quantize(r, g, b) {
-    const q = (c) => Math.min(5, Math.round(c / 51));
-    return q(r) * 36 + q(g) * 6 + q(b);
-  },
-
-  _lzw(indices, minCodeSize) {
-    const clear = 1 << minCodeSize;
-    const eoi = clear + 1;
-    const mask = clear - 1;
-    let next = eoi + 1;
-    let codeSize = minCodeSize + 1;
-    let table = new Map();
-    const out = [];
-    let cur = 0;
-    let curBits = 0;
-    const emit = (code) => {
-      cur |= code << curBits;
-      curBits += codeSize;
-      while (curBits >= 8) {
-        out.push(cur & 255);
-        cur >>= 8;
-        curBits -= 8;
-      }
-    };
-    emit(clear);
-    let ib = indices[0] & mask;
-    for (let i = 1; i < indices.length; i++) {
-      const k = indices[i] & mask;
-      const key = (ib << 8) | k;
-      const c = table.get(key);
-      if (c === undefined) {
-        emit(ib);
-        if (next === 4096) {
-          emit(clear);
-          next = eoi + 1;
-          codeSize = minCodeSize + 1;
-          table = new Map();
-        } else {
-          if (next >= (1 << codeSize)) codeSize++;
-          table.set(key, next++);
-        }
-        ib = k;
-      } else {
-        ib = c;
-      }
-    }
-    emit(ib);
-    emit(eoi);
-    if (curBits > 0) out.push(cur & 255);
-    return out;
-  },
-
-  encodeGif(frames, opts) {
-    opts = opts || {};
-    if (!frames || !frames.length) throw new Error("no animation frames were captured — build the anonymized video first");
-    const delayCs = Math.max(2, Math.round(opts.delayCs || 10));
-    const bytes = [];
-    const push = (...a) => { for (const v of a) bytes.push(v & 255); };
-    const pushStr = (s) => { for (let i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i)); };
-    const push16 = (v) => { bytes.push(v & 255, (v >> 8) & 255); };
-
-    pushStr("GIF89a");
-    push16(frames[0].width);
-    push16(frames[0].height);
-    push(0xF7, 0, 0);
-    const ct = this._gifColorTable();
-    for (let i = 0; i < ct.length; i++) bytes.push(ct[i]);
-
-    push(0x21, 0xFF, 0x0B);
-    pushStr("NETSCAPE2.0");
-    push(0x03, 0x01);
-    push16(opts.loop != null ? opts.loop : 0);
-    push(0x00);
-
-    for (const f of frames) {
-      push(0x21, 0xF9, 0x04, 0x04);
-      push16(f.delayCs != null ? Math.max(2, Math.round(f.delayCs)) : delayCs);
-      push(0x00, 0x00);
-      push(0x2C);
-      push16(0);
-      push16(0);
-      push16(f.width);
-      push16(f.height);
-      push(0x00);
-      push(8);
-      const data = this._lzw(f.indices, 8);
-      for (let i = 0; i < data.length; i += 255) {
-        const n = Math.min(255, data.length - i);
-        push(n);
-        for (let j = 0; j < n; j++) bytes.push(data[i + j]);
-      }
-      push(0x00);
-    }
-    push(0x3B);
-    return new Blob([new Uint8Array(bytes)], { type: "image/gif" });
+    await new Promise((r) => setTimeout(r, 400));
+    const { blob } = await stop();
+    return blob;
   },
 
   reviewContext(samples, tMs) {

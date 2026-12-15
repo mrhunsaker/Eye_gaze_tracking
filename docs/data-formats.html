@@ -22,13 +22,13 @@
 <pre class="mermaid" role="img" aria-label="Diagram: Artifacts by producing page">
 ---
 accTitle: Artifacts by producing page
-accDescr: Flowchart of artifacts grouped by the page that writes them. The recorder writes the webcam webm, the session JSON, the calibration JSON, and the optional stimulus capture. The analyzer writes the gaze and fixations CSVs and the cumulative heat map PNG. The anonymize step writes the anonymized landmark video, the animation GIF, the animation plus cumulative-heatmap GIF, the landmark JSON, the refined anonymized video, and the anonymize reports. The refine page writes the consensus CSV, the refine report, and the coverage PNG. Fusion writes the fusion report, the gaze-object binding CSV, and the stimulus timeline cache. Per-session artifacts all land in the session folder; cross-session and fusion exports without a single session go to an analysis folder.
+accDescr: Flowchart of artifacts grouped by the page that writes them. The recorder writes the webcam webm, the session JSON, the calibration JSON, and the optional stimulus capture. The analyzer writes the gaze and fixations CSVs and the cumulative heat map PNG. The anonymize step writes the anonymized landmark video, the sped-up animation WebM clip, the animation plus cumulative-heatmap WebM clip, the landmark JSON, the refined anonymized video, and the anonymize reports. The refine page writes the consensus CSV, the refine report, and the coverage PNG. Fusion writes the fusion report, the gaze-object binding CSV, and the stimulus timeline cache. Per-session artifacts all land in the session folder; cross-session and fusion exports without a single session go to an analysis folder.
 ---
 
 flowchart LR
   REC["Recorder"] --> A1["label.webm<br>label.session.json<br>label.calibration.json<br>label.stimulus.webm"]
   ANA["Analyzer"] --> A2["label.gaze.csv<br>label.fixations.csv<br>cumulative-heatmap.png"]
-  ANO["Anonymize"] --> A3["label.anonymized.webm<br>label.anonymized.gif<br>label.anonymized-heatmap.gif<br>label.landmarks.json<br>label.anonymized-refined.webm<br>anonymize reports"]
+  ANO["Anonymize"] --> A3["label.anonymized.webm<br>label.anonymized-animation.webm<br>label.anonymized-heatmap.webm<br>label.landmarks.json<br>label.anonymized-refined.webm<br>anonymize reports"]
   REF["Refine"] --> A4["consensus.gaze.csv<br>refine-report.json<br>gaze-coverage-frame1.png"]
   FUS["Fusion"] --> A5["fusion-report.json<br>gaze-object-binding.csv<br>stimulus-timeline-cache.json"]
   A1 --> SF[("session folder")]
@@ -59,8 +59,8 @@ flowchart LR
 captured) <code>.stimulus.webm</code> into <code>~/Documents/eye-gaze-tracking/</code>; the
 analysis (<code>&lt;label&gt;.gaze.csv</code>, <code>&lt;label&gt;.fixations.csv</code>), the
 anonymize step (<code>&lt;label&gt;.anonymized.webm</code>,
-<code>&lt;label&gt;.anonymized.gif</code>,
-<code>&lt;label&gt;.anonymized-heatmap.gif</code>,
+<code>&lt;label&gt;.anonymized-animation.webm</code>,
+<code>&lt;label&gt;.anonymized-heatmap.webm</code>,
 <code>&lt;label&gt;.landmarks.json</code>,
 <code>&lt;label&gt;.anonymized-refined.webm</code>,
 <code>anonymize-refine-report.json</code>,
@@ -90,9 +90,9 @@ landmarks as a gaze crosshair + fading trail on a blank gridded schematic of the
 screen, an inset of eye- and nose-landmark dots (contours, corners, irises, nose
 bridge/tip), and a timecode. This is
 the artifact designed to be safe to upload to a cloud vision LLM. The anonymize step can
-also write <code>&lt;label&gt;.anonymized.gif</code>, an animated GIF of the same
-landmark-only frames at a chosen speed-up (default 10×), and
-<code>&lt;label&gt;.anonymized-heatmap.gif</code>, which appends frames that build the
+also write <code>&lt;label&gt;.anonymized-animation.webm</code>, a sped-up WebM clip of the same
+landmark-only frames at a chosen speed-up (default 10×, lossless frame snapshots), and
+<code>&lt;label&gt;.anonymized-heatmap.webm</code>, which appends frames that build the
 cumulative gaze heatmap up on the same gridded screen and ends on the full-session heatmap
 (areas without color were never fixated). The landmarks JSON stores
 per-frame data locally (<code>privacy</code>, <code>label</code>,

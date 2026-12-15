@@ -47,17 +47,17 @@
 
   <section class="card">
     <h2>2 · Build the anonymized landmark video</h2>
-    <p class="hint">Every frame is scanned with MediaPipe and redrawn on a blank canvas: a crosshair + trailing dots plot the recorded gaze point on a schematic of the stimulus screen, and an inset shows only eye- and nose-landmark dots (contours, corners, irises, nose bridge/tip — no face image). The result is recorded to a new <code>.webm</code>. Landmark coordinates for every frame are saved as JSON (local use only). This runs in real time — it takes about as long as the recording. <b>Save animation</b> then downloads the build as an animated <code>.gif</code> at the chosen speed-up (each GIF frame covers that many seconds of session; the GIF plays at 10 fps), and <b>Export animation + heatmap</b> appends frames that build the cumulative gaze heatmap up on the same gridded screen — ending on the full-session heatmap, where areas without color were never fixated.</p>
+    <p class="hint">Every frame is scanned with MediaPipe and redrawn on a blank canvas: a crosshair + trailing dots plot the recorded gaze point on a schematic of the stimulus screen, and an inset shows only eye- and nose-landmark dots (contours, corners, irises, nose bridge/tip — no face image). The result is recorded to a new <code>.webm</code>. Landmark coordinates for every frame are saved as JSON (local use only). This runs in real time — it takes about as long as the recording. <b>Save animation</b> then records the build as a sped-up <code>&lt;label&gt;.anonymized-animation.webm</code> at the chosen speed-up (each frame covers that many seconds of session; playback 10 fps, full quality), and <b>Export animation + heatmap</b> appends frames that build the cumulative gaze heatmap up on the same gridded screen — ending on the full-session heatmap, where areas without color were never fixated.</p>
     <div class="row">
       <label class="field" style="flex-direction:row;align-items:center;gap:6px">
         <input type="checkbox" id="fullLandmarks"> Also save full 478-landmark JSON <span class="hint">(large — stays on this laptop)</span>
       </label>
-      <label class="field">Animation speed-up (×) <span class="hint">(for the GIF)</span>
+      <label class="field">Animation speed-up (×) <span class="hint">(for the WebM exports)</span>
         <input type="number" id="animSpeed" value="10" min="1" max="100" step="1">
       </label>
       <button id="buildBtn">Build anonymized video &amp; landmark JSON</button>
-      <button id="saveAnimBtn" class="secondary" disabled>Save animation</button>
-      <button id="exportAnimHeatBtn" class="secondary" disabled>Export animation + heatmap</button>
+      <button id="saveAnimBtn" class="secondary" disabled>Save animation (WebM)</button>
+      <button id="exportAnimHeatBtn" class="secondary" disabled>Export animation + heatmap (WebM)</button>
       <button id="cancelBuildBtn" class="danger" disabled>Cancel</button>
     </div>
     <div class="progress" aria-hidden="true" style="margin-top:12px"><div id="buildProgress"></div></div>
@@ -309,14 +309,21 @@ $("saveAnimBtn").addEventListener("click", async () => {
   }
   $("saveAnimBtn").disabled = true;
   try {
-    status($("buildStatus"), "Encoding animation GIF…");
-    const blob = A.encodeGif(built.animFrames, { delayCs: 10 });
+    status($("buildStatus"), `Recording animation WebM — ${built.animFrames.length} frames paced at 10 fps (≈${(built.animFrames.length / 10).toFixed(0)}s, runs in real time)…`);
+    const blob = await A.recordAnimationWebm({
+      frames: built.animFrames,
+      width: built.animWidth,
+      height: built.animHeight,
+      fps: 10,
+      onProgress: (k, n) => {
+        if (k % 10 === 0 || k === n) status($("buildStatus"), `Recording animation WebM… frame ${k}/${n}`);
+      },
+    });
     const label = (sessionMeta && sessionMeta.label) || baseName(webmFile.name);
-    download(label + ".anonymized.gif", blob);
-    const playS = (built.animFrames.length * 0.1).toFixed(1);
-    status($("buildStatus"), `Animation GIF saved — ${built.animFrames.length} frames at 10 fps (≈${playS}s playback), each frame covering ${built.animSpeed}s of session (${built.animSpeed}× speed-up${built.animTruncated ? ", capture capped at 1200 frames" : ""}). Dots and crosshair only — no face image anywhere.`, "ok");
+    download(label + ".anonymized-animation.webm", blob);
+    status($("buildStatus"), `Animation WebM saved — ${built.animFrames.length} frames at 10 fps (≈${(built.animFrames.length / 10).toFixed(1)}s playback), each frame covering ${built.animSpeed}s of session (${built.animSpeed}× speed-up${built.animTruncated ? ", capture capped at 1200 frames" : ""}). Full-quality lossless capture, dots only — no face image anywhere.`, "ok");
   } catch (e) {
-    status($("buildStatus"), "GIF encoding failed: " + e.message, "err");
+    status($("buildStatus"), "Animation recording failed: " + e.message, "err");
   }
   $("saveAnimBtn").disabled = false;
 });
@@ -332,16 +339,23 @@ $("exportAnimHeatBtn").addEventListener("click", async () => {
   $("exportAnimHeatBtn").disabled = true;
   try {
     status($("buildStatus"), "Rendering cumulative heatmap frames…");
-    const f0 = built.animFrames[0];
-    const heatFrames = A.renderHeatmapFrames(samples, f0.width, f0.height, { frames: 8 });
+    const heatFrames = await A.renderHeatmapFrames(samples, built.animWidth, built.animHeight, { frames: 8 });
     if (!heatFrames.length) throw new Error("no face-valid gaze samples in the loaded data");
-    status($("buildStatus"), "Encoding animation + heatmap GIF…");
-    const blob = A.encodeGif(built.animFrames.concat(heatFrames), { delayCs: 10 });
+    status($("buildStatus"), "Recording animation + heatmap WebM (runs in real time — animation plus ~5s of heatmap frames)…");
+    const blob = await A.recordAnimationWebm({
+      frames: built.animFrames.concat(heatFrames),
+      width: built.animWidth,
+      height: built.animHeight,
+      fps: 10,
+      onProgress: (k, n) => {
+        if (k % 10 === 0 || k === n) status($("buildStatus"), `Recording animation + heatmap WebM… frame ${k}/${n}`);
+      },
+    });
     const label = (sessionMeta && sessionMeta.label) || baseName(webmFile.name);
-    download(label + ".anonymized-heatmap.gif", blob);
-    status($("buildStatus"), `Animation + heatmap GIF saved — ${built.animFrames.length} animation frames + ${heatFrames.length} cumulative-heatmap frames (final frame = full-session heatmap; areas without color were never fixated). Dots only — no face image anywhere.`, "ok");
+    download(label + ".anonymized-heatmap.webm", blob);
+    status($("buildStatus"), `Animation + heatmap WebM saved — ${built.animFrames.length} animation frames + ${heatFrames.length} cumulative-heatmap frames (final frame = full-session heatmap, held so it stays readable; areas without color were never fixated). Dots only — no face image anywhere.`, "ok");
   } catch (e) {
-    status($("buildStatus"), "Heatmap GIF export failed: " + e.message, "err");
+    status($("buildStatus"), "Heatmap WebM export failed: " + e.message, "err");
   }
   $("exportAnimHeatBtn").disabled = false;
 });
