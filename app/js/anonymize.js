@@ -195,12 +195,13 @@ Answer with ONLY a JSON object:
     canvas.height = H;
     const ctx = canvas.getContext("2d");
     const grids = Heatmap.progressiveGrids(pts, times);
+    const sessionMax = Heatmap.blurredMax(grids[grids.length - 1]);
     const out = [];
     for (let k = 0; k < frames.length; k++) {
       const bmp = await createImageBitmap(frames[k]);
       ctx.drawImage(bmp, 0, 0, W, H);
       bmp.close();
-      paintHeatmap(ctx, grids[k], W, H);
+      paintHeatmap(ctx, grids[k], W, H, sessionMax);
       const isLast = k === frames.length - 1;
       ctx.fillStyle = "rgba(255,255,255,0.8)";
       ctx.font = Math.max(11, Math.round(W * 0.022)) + "px sans-serif";
