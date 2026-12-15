@@ -22,7 +22,7 @@
 <main>
   <section class="card">
     <h2>1 · Inputs</h2>
-    <p class="hint">Load the webcam <code>.webm</code> and its <code>.session.json</code>. A <code>.gaze.csv</code> from the analysis page is optional: with it, the saved landmark points are replotted as-is; without it, the landmarks are recalculated from the recording here (using the session calibration, if present) and plotted from scratch. Either way nothing identifying leaves this laptop.</p>
+    <p class="hint">Load the webcam <code>.webm</code> and its <code>.session.json</code> (a standalone <code>.calibration.json</code> also works when the session JSON has no calibration — both are saved artifacts, so nothing depends on what is left in the browser). A <code>.gaze.csv</code> from the analysis page is optional: with it, the saved landmark points are replotted as-is; without it, the landmarks are recalculated from the recording here and plotted from scratch. Either way nothing identifying leaves this laptop.</p>
     <div class="row">
       <label class="field">Session folder <span class="hint">(recommended — fills in the inputs below automatically)</span>
         <input type="file" id="folderPick" webkitdirectory>
@@ -37,6 +37,9 @@
       </label>
       <label class="field">Gaze CSV <span class="hint">(optional — otherwise landmarks are recalculated)</span>
         <input type="file" id="gazeFile" accept=".csv,text/csv">
+      </label>
+      <label class="field">Calibration JSON <span class="hint">(optional — used when the session JSON has none)</span>
+        <input type="file" id="calibFile" accept=".json,application/json">
       </label>
     </div>
     <p class="status" aria-live="polite" id="inputStatus"></p>
@@ -131,6 +134,7 @@ const status = (el, msg, cls) => { el.textContent = msg; el.className = "status"
 
 const L = window.Llm, R = window.Refine, A = window.Anonymize, G = window.GazeKit;
 let webmFile = null, sessionMeta = null, gazeRaw = [];
+let calibObj = null;
 let display = null, offsetMs = 0;
 let built = null;
 let consensus = null;
@@ -181,6 +185,7 @@ function checkInputs() {
   if (webmFile) parts.push("webcam recording");
   if (sessionMeta) parts.push("session JSON");
   if (gazeRaw.length) parts.push(`${gazeRaw.length} gaze samples (CSV)`);
+  if (calibObj) parts.push("calibration JSON");
   status($("inputStatus"), parts.length ? "Loaded: " + parts.join(", ") + "." : "Load the webcam recording (session JSON and gaze CSV optional).", webmFile ? "ok" : "");
   return !!webmFile;
 }
@@ -208,6 +213,23 @@ async function loadSession(f) {
   }
 }
 $("sessionFile").addEventListener("change", () => loadSession($("sessionFile").files[0]));
+
+async function loadCalibration(f) {
+  if (!f) return false;
+  try {
+    const parsed = JSON.parse(await f.text());
+    const points = Array.isArray(parsed.points) ? parsed.points : (Array.isArray(parsed) ? parsed : null);
+    if (!points || points.length < 7) throw new Error("needs a points array with at least 7 calibration points");
+    calibObj = { method: parsed.method || "affine", meanResidual: parsed.meanResidual, points };
+    checkInputs();
+    return true;
+  } catch (e) {
+    calibObj = null;
+    status($("inputStatus"), "Could not use this calibration JSON: " + e.message, "err");
+    return false;
+  }
+}
+$("calibFile").addEventListener("change", () => loadCalibration($("calibFile").files[0]));
 
 async function loadGaze(f) {
   if (!f) return false;
@@ -254,10 +276,17 @@ $("folderPick").addEventListener("change", async () => {
     || files.find((f) => /\.gaze\.csv$/i.test(f.name))
     || files.find((f) => /\.csv$/i.test(f.name) && !/stimuli-gaze|fixations/i.test(f.name))
     || null;
-  const results = await Promise.all([loadWebm(webcam), loadSession(session), gaze ? loadGaze(gaze) : Promise.resolve(false)]);
+  const calib = files.find((f) => /\.calibration\.json$/i.test(f.name)) || null;
+  const results = await Promise.all([
+    loadWebm(webcam),
+    loadSession(session),
+    gaze ? loadGaze(gaze) : Promise.resolve(false),
+    calib ? loadCalibration(calib) : Promise.resolve(false),
+  ]);
   if (gaze) setInputFile($("gazeFile"), gaze);
   if (webcam) setInputFile($("webmFile"), webcam);
   if (session) setInputFile($("sessionFile"), session);
+  if (calib) setInputFile($("calibFile"), calib);
   const missing = [];
   if (!results[0]) missing.push("webcam .webm");
   if (!results[1]) missing.push("session JSON (optional)");
@@ -280,13 +309,17 @@ $("buildBtn").addEventListener("click", async () => {
       landmarker = await G.createLandmarker();
     }
     status($("buildStatus"), "Building anonymized landmark video (runs in real time — keep this tab visible)…");
+    const buildMeta = sessionMeta ? { ...sessionMeta } : { label: null, session_dir: null };
+    if (calibObj && !(buildMeta.calibration && buildMeta.calibration.points && buildMeta.calibration.points.length >= 7)) {
+      buildMeta.calibration = { method: calibObj.method || "affine", meanResidual: calibObj.meanResidual, points: calibObj.points };
+    }
     built = await A.buildLandmarkVideo({
       file: webmFile,
       landmarker,
       canvas: $("previewCanvas"),
       width: 640,
       gaze: gazeRaw.length ? gazeRaw : null,
-      sessionMeta,
+      sessionMeta: buildMeta,
       full: $("fullLandmarks").checked,
       onProgress: (t, dur) => {
         $("buildProgress").style.width = (dur ? Math.min(100, Math.round((t / dur) * 100)) : 0) + "%";

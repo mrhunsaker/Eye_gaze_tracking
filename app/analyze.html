@@ -22,7 +22,7 @@
 <main>
   <section class="card">
     <h2>1 · Load sessions</h2>
-    <p class="hint">Select the <code>.webm</code> recording(s) and matching <code>.session.json</code> file(s) from step 1 — the local server saves them under <code>~/Documents/eye-gaze-tracking/&lt;session&gt;/</code>. Load multiple sessions to build a cumulative heat map.</p>
+    <p class="hint">Select the <code>.webm</code> recording(s) and matching <code>.session.json</code> and/or <code>.calibration.json</code> file(s) from step 1 — the local server saves them under <code>~/Documents/eye-gaze-tracking/&lt;session&gt;/</code>. A standalone <code>.calibration.json</code> is used when the session JSON has none, so later or offline analysis works from saved artifacts alone. Load multiple sessions to build a cumulative heat map.</p>
     <div class="row">
       <label class="field">Session files
         <input type="file" id="sessionFiles" multiple accept="video/webm,video/*,.json">
@@ -155,21 +155,36 @@ $("addBtn").addEventListener("click", () => {
   const files = [...$("sessionFiles").files];
   if (!files.length) return status($("loadStatus"), "Choose files first.", "warn");
   const webms = files.filter((f) => /\.(webm|mkv|mp4)$/i.test(f.name));
-  const jsons = files.filter((f) => /\.json$/i.test(f.name));
+  const calibs = files.filter((f) => /\.calibration\.json$/i.test(f.name));
+  const jsons = files.filter((f) => /\.json$/i.test(f.name) && !/\.calibration\.json$/i.test(f.name));
+  const added = [];
   for (const w of webms) {
     const key = baseName(w.name);
     const j = jsons.find((x) => baseName(x.name) === key);
-    sessions.push({ id: "s" + Date.now() + Math.random().toString(36).slice(2, 6), label: key, webm: w, sessionJson: j || null, analyzed: false, samples: [], fixations: [], fit: null });
+    const c = calibs.find((x) => baseName(x.name) === key);
+    added.push({ id: "s" + Date.now() + Math.random().toString(36).slice(2, 6), label: key, webm: w, sessionJson: j || null, calibFile: c || null, calibPoints: null, analyzed: false, samples: [], fixations: [], fit: null });
   }
   for (const j of jsons) {
     const key = baseName(j.name);
     if (!webms.some((w) => baseName(w.name) === key)) {
-      sessions.push({ id: "s" + Date.now() + Math.random().toString(36).slice(2, 6), label: key, webm: null, sessionJson: j, analyzed: false, samples: [], fixations: [], fit: null });
+      const c = calibs.find((x) => baseName(x.name) === key);
+      added.push({ id: "s" + Date.now() + Math.random().toString(36).slice(2, 6), label: key, webm: null, sessionJson: j, calibFile: c || null, calibPoints: null, analyzed: false, samples: [], fixations: [], fit: null });
     }
   }
+  for (const c of calibs) {
+    const key = baseName(c.name);
+    const existing = added.find((s) => baseName(s.label) === key);
+    if (existing) {
+      if (!existing.calibFile) existing.calibFile = c;
+    } else {
+      added.push({ id: "s" + Date.now() + Math.random().toString(36).slice(2, 6), label: key, webm: null, sessionJson: null, calibFile: c, calibPoints: null, analyzed: false, samples: [], fixations: [], fit: null });
+    }
+  }
+  sessions.push(...added);
   $("sessionFiles").value = "";
   renderSessions();
-  status($("loadStatus"), `${webms.length} recording(s) added. ${jsons.length ? jsons.length + " session metadata file(s) matched." : "No session JSON — gaze will be uncalibrated."}`, "ok");
+  const calibNote = calibs.length ? ` ${calibs.length} standalone calibration file(s) matched.` : "";
+  status($("loadStatus"), `${webms.length} recording(s) added. ${jsons.length ? jsons.length + " session metadata file(s) matched." : "No session JSON — gaze will be uncalibrated unless a .calibration.json is present."}${calibNote}`, "ok");
 });
 
 function renderSessions() {
@@ -177,7 +192,9 @@ function renderSessions() {
   tb.innerHTML = "";
   for (const s of sessions) {
     const tr = document.createElement("tr");
-    const cal = s.sessionJson ? '<span class="badge good">calibrated</span>' : '<span class="badge warn">uncalibrated</span>';
+    const cal = s.sessionJson
+      ? (s.sessionJson.calibration ? '<span class="badge good">calibrated</span>' : (s.calibFile ? '<span class="badge good">calibrated (file)</span>' : '<span class="badge warn">uncalibrated</span>'))
+      : (s.calibFile ? '<span class="badge good">calibrated (file)</span>' : '<span class="badge warn">uncalibrated</span>');
     const stats = s.analyzed
       ? `<span class="badge ${s.validPct > 60 ? "good" : "warn"}">${s.samples.length} samples · ${s.validPct}% valid · ${s.fixations.length} fixations</span>`
       : '<span class="badge">pending</span>';
@@ -207,8 +224,17 @@ async function analyzeSession(s, stride, speedThresh) {
   s.sessionDir = sessionMeta && sessionMeta.session_dir ? sessionMeta.session_dir : null;
   if (sessionMeta && sessionMeta.label) s.label = sessionMeta.label;
 
+  if (!s.calibPoints && s.calibFile) {
+    try {
+      const parsed = JSON.parse(await s.calibFile.text());
+      s.calibPoints = Array.isArray(parsed.points) ? parsed.points : (Array.isArray(parsed) ? parsed : null);
+    } catch (e) {
+      s.calibPoints = null;
+    }
+  }
   let fit = null;
   let calPoints = sessionMeta && sessionMeta.calibration && sessionMeta.calibration.points;
+  if ((!calPoints || calPoints.length < 7) && s.calibPoints && s.calibPoints.length >= 7) calPoints = s.calibPoints;
   if (calPoints && calPoints.length >= 7) fit = G.fitAffine(calPoints);
   s.fit = fit;
   s.calibrated = !!fit;
