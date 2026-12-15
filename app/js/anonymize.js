@@ -152,7 +152,7 @@ Answer with ONLY a JSON object:
     ctx.fillText("eye + nose landmarks (MediaPipe, no face image)", ox + 6, oy + ph - 8);
   },
 
-  drawAnonFrame(ctx, W, H, src, gp, trail, tMs, extra) {
+  _drawGrid(ctx, W, H) {
     ctx.fillStyle = "#0e0e12";
     ctx.fillRect(0, 0, W, H);
     const cols = 12;
@@ -171,6 +171,99 @@ Answer with ONLY a JSON object:
       ctx.lineTo(W, (r / rows) * H);
       ctx.stroke();
     }
+  },
+
+  _blurGrid(grid, cols, rows, passes) {
+    let src = grid;
+    for (let p = 0; p < passes; p++) {
+      const dst = new Float32Array(src.length);
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          let sum = 0;
+          let cnt = 0;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              const nx = x + dx;
+              const ny = y + dy;
+              if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+              sum += src[ny * cols + nx];
+              cnt++;
+            }
+          }
+          dst[y * cols + x] = sum / cnt;
+        }
+      }
+      src = dst;
+    }
+    return src;
+  },
+
+  _heatColor(v) {
+    const hue = 240 * (1 - Math.min(1, Math.max(0, v)));
+    return "hsl(" + hue.toFixed(0) + ", 90%, 50%)";
+  },
+
+  renderHeatmapFrames(samples, W, H, opts) {
+    opts = opts || {};
+    const nFrames = Math.max(2, Math.min(10, Math.round(opts.frames || 8)));
+    const pts = (samples || [])
+      .filter((s) => s.face && Number.isFinite(s.x) && Number.isFinite(s.y))
+      .sort((a, b) => a.t - b.t);
+    const out = [];
+    if (!pts.length) return out;
+    const cols = 64;
+    const rows = Math.max(8, Math.round(cols * H / W));
+    const gridAll = new Float32Array(cols * rows);
+    for (const s of pts) {
+      const cx = Math.min(cols - 1, Math.max(0, Math.floor(s.x * cols)));
+      const cy = Math.min(rows - 1, Math.max(0, Math.floor(s.y * rows)));
+      gridAll[cy * cols + cx] += 1;
+    }
+    const blurredAll = this._blurGrid(gridAll, cols, rows, 2);
+    let maxAll = 0;
+    for (let i = 0; i < blurredAll.length; i++) maxAll = Math.max(maxAll, blurredAll[i]);
+    if (maxAll <= 0) return out;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    for (let f = 0; f < nFrames; f++) {
+      const frac = (f + 1) / nFrames;
+      const upto = Math.max(1, Math.ceil(frac * pts.length));
+      const grid = new Float32Array(cols * rows);
+      for (let i = 0; i < upto; i++) {
+        const cx = Math.min(cols - 1, Math.max(0, Math.floor(pts[i].x * cols)));
+        const cy = Math.min(rows - 1, Math.max(0, Math.floor(pts[i].y * rows)));
+        grid[cy * cols + cx] += 1;
+      }
+      const blurred = this._blurGrid(grid, cols, rows, 2);
+      this._drawGrid(ctx, W, H);
+      for (let gy = 0; gy < rows; gy++) {
+        for (let gx = 0; gx < cols; gx++) {
+          const v = blurred[gy * cols + gx] / maxAll;
+          if (v < 0.06) continue;
+          ctx.globalAlpha = Math.min(0.62, 0.12 + v * 0.9);
+          ctx.fillStyle = this._heatColor(v);
+          ctx.fillRect(gx * W / cols, gy * H / rows, Math.ceil(W / cols) + 1, Math.ceil(H / rows) + 1);
+        }
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "rgba(255,255,255,0.8)";
+      ctx.font = Math.max(11, Math.round(W * 0.022)) + "px sans-serif";
+      ctx.fillText("cumulative gaze heatmap — " + Math.round(frac * 100) + "% of session", W * 0.02, W * 0.032);
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      ctx.font = Math.max(10, Math.round(W * 0.018)) + "px sans-serif";
+      ctx.fillText("no color = never fixated (blind spot)", W * 0.02, W * 0.058);
+      const d = ctx.getImageData(0, 0, W, H).data;
+      const idx = new Uint8Array(W * H);
+      for (let p = 0, q = 0; p < d.length; p += 4, q++) idx[q] = this._quantize(d[p], d[p + 1], d[p + 2]);
+      out.push({ width: W, height: H, indices: idx, delayCs: f === nFrames - 1 ? 120 : 60 });
+    }
+    return out;
+  },
+
+  drawAnonFrame(ctx, W, H, src, gp, trail, tMs, extra) {
+    this._drawGrid(ctx, W, H);
     if (trail && trail.length) {
       for (let i = 0; i < trail.length; i++) {
         const p = trail[i];
@@ -511,7 +604,7 @@ Answer with ONLY a JSON object:
 
     for (const f of frames) {
       push(0x21, 0xF9, 0x04, 0x04);
-      push16(delayCs);
+      push16(f.delayCs != null ? Math.max(2, Math.round(f.delayCs)) : delayCs);
       push(0x00, 0x00);
       push(0x2C);
       push16(0);

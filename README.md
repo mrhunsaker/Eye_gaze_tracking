@@ -42,7 +42,9 @@ beyond a static file host.
   of eye- and nose-landmark dots, timecode — no face image), recorded to
   `<label>.anonymized.webm`, the artifact designed to be safe to upload, with a
   **Save animation** button that exports the same drawing as an animated GIF at a chosen
-  speed-up (default 10×). It replots the
+  speed-up (default 10×) and an **Export animation + heatmap** button that appends frames
+  building the cumulative gaze heatmap up on the same screen, ending on the full-session
+  heatmap (uncolored areas were never fixated). It replots the
   saved gaze CSV as-is **or** recalculates landmarks from the recording (calibration
   applied), saves per-frame landmark JSON, and can send the anonymized frames **frame by
   frame** to a vision LLM together with the recorded points (Ollama `qwen3-vl` locally by
