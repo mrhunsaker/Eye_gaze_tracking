@@ -45,12 +45,13 @@ a whitelisted same-origin endpoint.</li>
 
 <div class="card">
 <h2>End-to-end pipeline</h2>
-<p>Four stages, three file artifacts, one shared clock. Solid arrows are data flow; the
+<p>Five stages, one shared clock — plus a privacy stage (2.5) that exists purely to keep
+face imagery off the network. Solid arrows are data flow; the
 stages run strictly in order and everything after stage 1 is offline and re-runnable.</p>
 <pre class="mermaid" role="img" aria-label="Diagram: End-to-end pipeline">
 ---
 accTitle: End-to-end pipeline
-accDescr: Flowchart of the four analysis stages. The stimulus generator produces a video plus a ground-truth JSON of object positions and a per-frame CSV. A recording session produces a webcam video and a session JSON with clock offsets. Offline analysis turns the recording into gaze and fixation CSVs with plots. LLM refinement merges the original and corrected tracks into a consensus file and a blind-spot plot. Fusion scores gaze against object positions.
+accDescr: Flowchart of the five analysis stages plus the anonymize stage. The stimulus generator produces a video plus a ground-truth JSON of object positions and a per-frame CSV. A recording session produces a webcam video, a session JSON with clock offsets, and a calibration JSON. Offline analysis turns the recording into gaze and fixation CSVs with plots. The anonymize stage rebuilds the recording as a landmark-only video — dots on a blank background, no face image — together with a per-frame landmark JSON; the anonymized video is the artifact designed to be uploaded to a vision LLM, whose per-frame JSON replies feed the refinement stage. LLM refinement merges the original and corrected tracks into a consensus file and a blind-spot plot. Fusion scores gaze against object positions.
 ---
 
 flowchart LR
@@ -66,10 +67,15 @@ flowchart LR
   subgraph S1["1 · Record (browser, fullscreen)"]
     REC["webcam recording .webm"]
     SJ["session.json<br>clock offsets + display geometry"]
+    CAL["calibration.json"]
     OPT["optional screen .webm"]
   end
   subgraph S2["2 · Analyze (offline)"]
     GZ["gaze.csv + fixations.csv<br>+ heat map + gap report"]
+  end
+  subgraph S25["2.5 · Anonymize (privacy)"]
+    AV["anonymized.webm<br>dots only, no face image<br>(the upload-safe artifact)"]
+    LJ["landmarks.json<br>(stays local)"]
   end
   subgraph S3["3 · Refine (offline, LLM)"]
     CO["consensus.gaze.csv<br>refine-report.json"]
@@ -82,6 +88,11 @@ flowchart LR
   GT --> SC
   REC --> GZ
   SJ --> GZ
+  REC --> AV
+  GZ --> AV
+  CAL --> AV
+  AV --> LJ
+  AV -->|"frame-by-frame LLM review"| CO
   GZ --> CO
   REC --> CO
   CO --> BS
