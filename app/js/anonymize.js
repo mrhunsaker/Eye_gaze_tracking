@@ -111,8 +111,10 @@ Answer with ONLY a JSON object:
   },
 
   _pt(src, i) {
+    const v = src ? src[i] : undefined;
+    if (v && typeof v.x === "number") return v;
     if (Array.isArray(src)) return { x: src[i * 2], y: src[i * 2 + 1] };
-    return src[i];
+    return v;
   },
 
   drawEyeInset(ctx, ox, oy, pw, ph, src) {
@@ -129,6 +131,7 @@ Answer with ONLY a JSON object:
     }
     const o = this.COMPACT_ORDER;
     const dot = (p, r, color) => {
+      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(ox + p.x * pw, oy + p.y * ph, r, 0, 2 * Math.PI);
