@@ -67,8 +67,11 @@ Keep the tab visible. Landmark coordinates for <b>every frame</b> are saved to
 478-landmark export stays on this laptop). A <b>Save animation</b> button then records the
 build as a sped-up <code>&lt;label&gt;.anonymized-animation.webm</code> at a chosen speed-up (default
 10×, full-quality lossless frames), and <b>Export animation + heatmap</b> writes <code>&lt;label&gt;.anonymized-heatmap.webm</code> —
-the same animation followed by frames that build the cumulative gaze heatmap up on the same
-gridded screen, ending on the full-session heatmap (areas without color were never fixated).
+the same animation with the cumulative gaze heatmap overlay <b>developing in step with the
+animation</b> (each frame shows the heatmap accumulated up to that moment), so the final
+frame is the full-session heatmap — identical to the analysis page's
+<code>cumulative-heatmap.png</code>, since both use the same 48×27 grid, weighted blur, and
+color scale (areas without color were never fixated).
 The landmark JSON is for local re-plotting and
 audits — only the <code>.anonymized.webm</code> is meant for upload.</p>
 </div>
@@ -78,7 +81,7 @@ audits — only the <code>.anonymized.webm</code> is meant for upload.</p>
 <pre class="mermaid" role="img" aria-label="Diagram: Anonymize pipeline">
 ---
 accTitle: Anonymize pipeline
-accDescr: Flowchart of the anonymization stage. The session folder supplies the webcam recording, the session JSON, the calibration JSON, and the analysis gaze CSV. The build step scans every frame with MediaPipe or replots the saved gaze points, and redraws each frame from scratch as dots on a blank canvas. Three outputs are written to the session folder: the anonymized landmark video, which contains no face image and is the only artifact designed to be uploaded; the sped-up animation WebM clip and the animation plus cumulative-heatmap WebM clip at the chosen speed-up (the heatmap variant ends on the full-session heatmap, where areas without color were never fixated); and the per-frame landmark JSON, which stays on the laptop. The anonymized video is reviewed frame by frame by a vision LLM together with the recorded gaze values; the per-frame JSON replies are merged with the recorded points by the consensus engine into a consensus gaze CSV, a re-plotted refined anonymized video, and report files. The raw webcam recording never leaves the laptop at any point.
+accDescr: Flowchart of the anonymization stage. The session folder supplies the webcam recording, the session JSON, the calibration JSON, and the analysis gaze CSV. The build step scans every frame with MediaPipe or replots the saved gaze points, and redraws each frame from scratch as dots on a blank canvas. Three outputs are written to the session folder: the anonymized landmark video, which contains no face image and is the only artifact designed to be uploaded; the sped-up animation WebM clip and the animation plus cumulative-heatmap WebM clip at the chosen speed-up (the heatmap overlay develops in step with the animation and its final frame is the full-session heatmap, identical to the analysis page's cumulative heatmap, where areas without color were never fixated); and the per-frame landmark JSON, which stays on the laptop. The anonymized video is reviewed frame by frame by a vision LLM together with the recorded gaze values; the per-frame JSON replies are merged with the recorded points by the consensus engine into a consensus gaze CSV, a re-plotted refined anonymized video, and report files. The raw webcam recording never leaves the laptop at any point.
 ---
 
 flowchart LR

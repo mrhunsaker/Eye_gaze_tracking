@@ -47,7 +47,7 @@
 
   <section class="card">
     <h2>2 · Build the anonymized landmark video</h2>
-    <p class="hint">Every frame is scanned with MediaPipe and redrawn on a blank canvas: a crosshair + trailing dots plot the recorded gaze point on a schematic of the stimulus screen, and an inset shows only eye- and nose-landmark dots (contours, corners, irises, nose bridge/tip — no face image), mirrored left-right to match the student's on-screen orientation rather than the webcam's. The result is recorded to a new <code>.webm</code>. Landmark coordinates for every frame are saved as JSON (local use only). This runs in real time — it takes about as long as the recording. <b>Save animation</b> then records the build as a sped-up <code>&lt;label&gt;.anonymized-animation.webm</code> at the chosen speed-up (each frame covers that many seconds of session; playback 10 fps, full quality), and <b>Export animation + heatmap</b> appends frames that build the cumulative gaze heatmap up on the same gridded screen — ending on the full-session heatmap, where areas without color were never fixated.</p>
+    <p class="hint">Every frame is scanned with MediaPipe and redrawn on a blank canvas: a crosshair + trailing dots plot the recorded gaze point on a schematic of the stimulus screen, and an inset shows only eye- and nose-landmark dots (contours, corners, irises, nose bridge/tip — no face image), mirrored left-right to match the student's on-screen orientation rather than the webcam's. The result is recorded to a new <code>.webm</code>. Landmark coordinates for every frame are saved as JSON (local use only). This runs in real time — it takes about as long as the recording. <b>Save animation</b> then records the build as a sped-up <code>&lt;label&gt;.anonymized-animation.webm</code> at the chosen speed-up (each frame covers that many seconds of session; playback 10 fps, full quality), and <b>Export animation + heatmap</b> overlays the cumulative gaze heatmap as it develops, frame by frame, on the same screen — its final frame is the full-session heatmap, computed identically to the analysis page's cumulative heatmap (same grid, blur, and colormap), where areas without color were never fixated.</p>
     <div class="row">
       <label class="field" style="flex-direction:row;align-items:center;gap:6px">
         <input type="checkbox" id="fullLandmarks"> Also save full 478-landmark JSON <span class="hint">(large — stays on this laptop)</span>
@@ -129,6 +129,7 @@
 
 <script src="js/llm.js"></script>
 <script src="js/sessions.js"></script>
+<script src="js/plots.js"></script>
 <script src="js/gaze.js" type="module"></script>
 <script src="js/refine.js"></script>
 <script src="js/anonymize.js"></script>
@@ -332,18 +333,26 @@ $("exportAnimHeatBtn").addEventListener("click", async () => {
   if (!built || !built.animFrames || !built.animFrames.length) {
     return status($("buildStatus"), "No animation frames captured — build the anonymized video first (step 2).", "warn");
   }
+  if (!built.animFrameTimes || built.animFrameTimes.length !== built.animFrames.length) {
+    return status($("buildStatus"), "This build has no per-frame timestamps (older page version) — rebuild the anonymized video first.", "warn");
+  }
   const samples = built.recomputed ? built.computedGaze : gazeRaw;
   if (!samples || !samples.length) {
     return status($("buildStatus"), "No gaze samples for the heatmap — load the gaze CSV or rebuild so landmarks are recalculated from the recording.", "warn");
   }
   $("exportAnimHeatBtn").disabled = true;
   try {
-    status($("buildStatus"), "Rendering cumulative heatmap frames…");
-    const heatFrames = await A.renderHeatmapFrames(samples, built.animWidth, built.animHeight, { frames: 8 });
-    if (!heatFrames.length) throw new Error("no face-valid gaze samples in the loaded data");
-    status($("buildStatus"), "Recording animation + heatmap WebM (runs in real time — animation plus ~5s of heatmap frames)…");
+    status($("buildStatus"), "Overdrawing the cumulative heatmap onto the animation frames…");
+    const heatFrames = await A.buildHeatmapAnimationFrames({
+      frames: built.animFrames,
+      times: built.animFrameTimes,
+      samples,
+      width: built.animWidth,
+      height: built.animHeight,
+    });
+    status($("buildStatus"), "Recording animation + heatmap WebM (runs in real time)…");
     const blob = await A.recordAnimationWebm({
-      frames: built.animFrames.concat(heatFrames),
+      frames: heatFrames,
       width: built.animWidth,
       height: built.animHeight,
       fps: 10,
@@ -353,7 +362,7 @@ $("exportAnimHeatBtn").addEventListener("click", async () => {
     });
     const label = (sessionMeta && sessionMeta.label) || baseName(webmFile.name);
     download(label + ".anonymized-heatmap.webm", blob);
-    status($("buildStatus"), `Animation + heatmap WebM saved — ${built.animFrames.length} animation frames + ${heatFrames.length} cumulative-heatmap frames (final frame = full-session heatmap, held so it stays readable; areas without color were never fixated). Dots only — no face image anywhere.`, "ok");
+    status($("buildStatus"), `Animation + heatmap WebM saved — ${heatFrames.length} frames; the cumulative heatmap develops with the animation and the final frame is the full-session heatmap, identical to the analysis page's cumulative heatmap. Dots only — no face image anywhere.`, "ok");
   } catch (e) {
     status($("buildStatus"), "Heatmap WebM export failed: " + e.message, "err");
   }
