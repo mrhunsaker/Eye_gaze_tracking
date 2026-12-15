@@ -12,6 +12,7 @@
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-ff6b6b)](CONTRIBUTING.md)
 [![Code of Conduct](https://img.shields.io/badge/code%20of%20conduct-Contributor%20Covenant-ffb547)](CODE_OF_CONDUCT.md)
 [![Security policy](https://img.shields.io/badge/security-SECURITY.md-blue)](SECURITY.md)
+[![Changelog](https://img.shields.io/badge/changelog-v2026.12.15-4f8cff)](CHANGELOG.md)
 
 
 A browser-based eye-gaze study tool for vision-screening research: it plays a video to a
@@ -480,6 +481,14 @@ docs/               Documentation site (published to GitHub Pages)
 - See [SECURITY.md](SECURITY.md) for reporting vulnerabilities and
   [the privacy docs](https://mrhunsaker.github.io/Eye_gaze_tracking/privacy.html) for the
   full data-flow description.
+
+## Releases & changelog
+
+Versions are named for their release date (`vYYYY.MM.DD`); see
+[CHANGELOG.md](CHANGELOG.md) for what changed in each. Desktop builds — the Windows
+executable, a Linux AppImage, and a macOS app archive — are built by CI for every
+version tag and attached to the release; see
+[Downloads & packaging](#downloads--packaging).
 
 ## Contributing
 
