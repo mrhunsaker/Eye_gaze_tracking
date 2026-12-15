@@ -4,7 +4,7 @@ const Anonymize = {
   REVIEW_PROMPT: `Anonymized frame from an eye-gaze study. The image is a schematic of the stimulus screen the student watched — no face image is present anywhere:
 - Black background with a faint 12x8 grid (each cell is 8.3% of the screen width/height).
 - The white crosshair and the trailing dots show the RECORDED gaze track (computed from MediaPipe face landmarks) at this moment.
-- The inset box (top right) shows only MediaPipe eye landmark dots: eye contours, eye corners, and the irises as larger bright dots.
+- The inset box (top right) shows only MediaPipe landmark dots for the eyes (contours, eye corners, and the irises as larger bright dots) and the nose (bridge, tip, and nostril wings in green).
 The text after this message gives the recorded values for this frame.
 
 Your task: from the eye geometry in the inset (iris position between the eye corners and eyelids, relative eye aperture) and the shape of the recorded trajectory, judge where the student was looking on the screen, and whether the recorded point is plausible.
@@ -24,11 +24,12 @@ Answer with ONLY a JSON object:
     lids: [159, 145, 386, 374],
     irisR: [468, 469, 470, 471, 472],
     irisL: [473, 474, 475, 476, 477],
+    nose: [6, 197, 195, 5, 4, 98, 97, 326, 327],
   },
 
   compactIndices() {
     const o = this.COMPACT_ORDER;
-    return [].concat(o.eyeR, o.eyeL, o.anchors, o.lids, o.irisR, o.irisL);
+    return [].concat(o.eyeR, o.eyeL, o.anchors, o.lids, o.irisR, o.irisL, o.nose);
   },
 
   compactLandmarks(lm) {
@@ -145,12 +146,13 @@ Answer with ONLY a JSON object:
     dot(this._pt(src, o.eyeL[8]), rCorner, "#7fd4ff");
     for (const i of o.irisR) dot(this._pt(src, i), i === o.irisR[0] ? rIris : rSmall, "#ffd24d");
     for (const i of o.irisL) dot(this._pt(src, i), i === o.irisL[0] ? rIris : rSmall, "#ffd24d");
+    for (const i of o.nose) dot(this._pt(src, i), rSmall, "#a6e3a1");
     ctx.fillStyle = "rgba(255,255,255,0.6)";
     ctx.font = Math.max(10, Math.round(pw * 0.045)) + "px sans-serif";
-    ctx.fillText("eye landmarks (MediaPipe, no face image)", ox + 6, oy + ph - 8);
+    ctx.fillText("eye + nose landmarks (MediaPipe, no face image)", ox + 6, oy + ph - 8);
   },
 
-  drawAnonFrame(ctx, W, H, src, gp, trail, tMs, extra) {
+  _drawGrid(ctx, W, H) {
     ctx.fillStyle = "#0e0e12";
     ctx.fillRect(0, 0, W, H);
     const cols = 12;
@@ -169,6 +171,99 @@ Answer with ONLY a JSON object:
       ctx.lineTo(W, (r / rows) * H);
       ctx.stroke();
     }
+  },
+
+  _blurGrid(grid, cols, rows, passes) {
+    let src = grid;
+    for (let p = 0; p < passes; p++) {
+      const dst = new Float32Array(src.length);
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          let sum = 0;
+          let cnt = 0;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              const nx = x + dx;
+              const ny = y + dy;
+              if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+              sum += src[ny * cols + nx];
+              cnt++;
+            }
+          }
+          dst[y * cols + x] = sum / cnt;
+        }
+      }
+      src = dst;
+    }
+    return src;
+  },
+
+  _heatColor(v) {
+    const hue = 240 * (1 - Math.min(1, Math.max(0, v)));
+    return "hsl(" + hue.toFixed(0) + ", 90%, 50%)";
+  },
+
+  renderHeatmapFrames(samples, W, H, opts) {
+    opts = opts || {};
+    const nFrames = Math.max(2, Math.min(10, Math.round(opts.frames || 8)));
+    const pts = (samples || [])
+      .filter((s) => s.face && Number.isFinite(s.x) && Number.isFinite(s.y))
+      .sort((a, b) => a.t - b.t);
+    const out = [];
+    if (!pts.length) return out;
+    const cols = 64;
+    const rows = Math.max(8, Math.round(cols * H / W));
+    const gridAll = new Float32Array(cols * rows);
+    for (const s of pts) {
+      const cx = Math.min(cols - 1, Math.max(0, Math.floor(s.x * cols)));
+      const cy = Math.min(rows - 1, Math.max(0, Math.floor(s.y * rows)));
+      gridAll[cy * cols + cx] += 1;
+    }
+    const blurredAll = this._blurGrid(gridAll, cols, rows, 2);
+    let maxAll = 0;
+    for (let i = 0; i < blurredAll.length; i++) maxAll = Math.max(maxAll, blurredAll[i]);
+    if (maxAll <= 0) return out;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    for (let f = 0; f < nFrames; f++) {
+      const frac = (f + 1) / nFrames;
+      const upto = Math.max(1, Math.ceil(frac * pts.length));
+      const grid = new Float32Array(cols * rows);
+      for (let i = 0; i < upto; i++) {
+        const cx = Math.min(cols - 1, Math.max(0, Math.floor(pts[i].x * cols)));
+        const cy = Math.min(rows - 1, Math.max(0, Math.floor(pts[i].y * rows)));
+        grid[cy * cols + cx] += 1;
+      }
+      const blurred = this._blurGrid(grid, cols, rows, 2);
+      this._drawGrid(ctx, W, H);
+      for (let gy = 0; gy < rows; gy++) {
+        for (let gx = 0; gx < cols; gx++) {
+          const v = blurred[gy * cols + gx] / maxAll;
+          if (v < 0.06) continue;
+          ctx.globalAlpha = Math.min(0.62, 0.12 + v * 0.9);
+          ctx.fillStyle = this._heatColor(v);
+          ctx.fillRect(gx * W / cols, gy * H / rows, Math.ceil(W / cols) + 1, Math.ceil(H / rows) + 1);
+        }
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "rgba(255,255,255,0.8)";
+      ctx.font = Math.max(11, Math.round(W * 0.022)) + "px sans-serif";
+      ctx.fillText("cumulative gaze heatmap — " + Math.round(frac * 100) + "% of session", W * 0.02, W * 0.032);
+      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      ctx.font = Math.max(10, Math.round(W * 0.018)) + "px sans-serif";
+      ctx.fillText("no color = never fixated (blind spot)", W * 0.02, W * 0.058);
+      const d = ctx.getImageData(0, 0, W, H).data;
+      const idx = new Uint8Array(W * H);
+      for (let p = 0, q = 0; p < d.length; p += 4, q++) idx[q] = this._quantize(d[p], d[p + 1], d[p + 2]);
+      out.push({ width: W, height: H, indices: idx, delayCs: f === nFrames - 1 ? 120 : 60 });
+    }
+    return out;
+  },
+
+  drawAnonFrame(ctx, W, H, src, gp, trail, tMs, extra) {
+    this._drawGrid(ctx, W, H);
     if (trail && trail.length) {
       for (let i = 0; i < trail.length; i++) {
         const p = trail[i];
@@ -244,6 +339,18 @@ Answer with ONLY a JSON object:
       let fullTruncated = false;
       const trail = [];
 
+      const animSpeed = Math.max(1, Math.min(100, Math.round(opts.animationSpeed || 10)));
+      const captureMs = animSpeed * 100;
+      const animW = Math.max(2, Math.round(W / 2));
+      const animH = Math.max(2, Math.round(H / 2));
+      const animCanvas = document.createElement("canvas");
+      animCanvas.width = animW;
+      animCanvas.height = animH;
+      const actx = animCanvas.getContext("2d", { willReadFrequently: true });
+      const animFrames = [];
+      let animTruncated = false;
+      let lastCaptureT = -1e12;
+
       this.drawAnonFrame(ctx, W, H, null, null, null, 0, null);
       const { recorder, stop } = this.recordCanvas(canvas);
 
@@ -286,6 +393,18 @@ Answer with ONLY a JSON object:
             if (trail.length > 60) trail.shift();
           }
           this.drawAnonFrame(ctx, W, H, lm, gp, trail, ts, null);
+          if (ts - lastCaptureT >= captureMs) {
+            lastCaptureT = ts;
+            if (animFrames.length < 1200) {
+              actx.drawImage(canvas, 0, 0, animW, animH);
+              const d = actx.getImageData(0, 0, animW, animH).data;
+              const idx = new Uint8Array(animW * animH);
+              for (let p = 0, q = 0; p < d.length; p += 4, q++) idx[q] = this._quantize(d[p], d[p + 1], d[p + 2]);
+              animFrames.push({ width: animW, height: animH, indices: idx });
+            } else {
+              animTruncated = true;
+            }
+          }
           frames.push({ tMs: ts, face: !!lm, gaze: gp ? { x: +gp.x.toFixed(4), y: +gp.y.toFixed(4) } : null, features: f, lm: lm ? this.compactLandmarks(lm) : null });
           if (fullFrames && lm) {
             if (fullFrames.length >= 12000) fullTruncated = true;
@@ -306,6 +425,9 @@ Answer with ONLY a JSON object:
         frames,
         fullFrames,
         fullTruncated,
+        animFrames,
+        animSpeed,
+        animTruncated,
         computedGaze: computed,
         recomputed: !useCsv && computed.length > 0,
         calibrated: !!fit,
@@ -387,6 +509,120 @@ Answer with ONLY a JSON object:
     } finally {
       URL.revokeObjectURL(url);
     }
+  },
+
+  _gifColorTable() {
+    if (this._gifCt) return this._gifCt;
+    const ct = new Uint8Array(256 * 3);
+    let j = 0;
+    for (let r = 0; r < 6; r++) {
+      for (let g = 0; g < 6; g++) {
+        for (let b = 0; b < 6; b++) {
+          ct[j++] = r * 51;
+          ct[j++] = g * 51;
+          ct[j++] = b * 51;
+        }
+      }
+    }
+    this._gifCt = ct;
+    return ct;
+  },
+
+  _quantize(r, g, b) {
+    const q = (c) => Math.min(5, Math.round(c / 51));
+    return q(r) * 36 + q(g) * 6 + q(b);
+  },
+
+  _lzw(indices, minCodeSize) {
+    const clear = 1 << minCodeSize;
+    const eoi = clear + 1;
+    const mask = clear - 1;
+    let next = eoi + 1;
+    let codeSize = minCodeSize + 1;
+    let table = new Map();
+    const out = [];
+    let cur = 0;
+    let curBits = 0;
+    const emit = (code) => {
+      cur |= code << curBits;
+      curBits += codeSize;
+      while (curBits >= 8) {
+        out.push(cur & 255);
+        cur >>= 8;
+        curBits -= 8;
+      }
+    };
+    emit(clear);
+    let ib = indices[0] & mask;
+    for (let i = 1; i < indices.length; i++) {
+      const k = indices[i] & mask;
+      const key = (ib << 8) | k;
+      const c = table.get(key);
+      if (c === undefined) {
+        emit(ib);
+        if (next === 4096) {
+          emit(clear);
+          next = eoi + 1;
+          codeSize = minCodeSize + 1;
+          table = new Map();
+        } else {
+          if (next >= (1 << codeSize)) codeSize++;
+          table.set(key, next++);
+        }
+        ib = k;
+      } else {
+        ib = c;
+      }
+    }
+    emit(ib);
+    emit(eoi);
+    if (curBits > 0) out.push(cur & 255);
+    return out;
+  },
+
+  encodeGif(frames, opts) {
+    opts = opts || {};
+    if (!frames || !frames.length) throw new Error("no animation frames were captured — build the anonymized video first");
+    const delayCs = Math.max(2, Math.round(opts.delayCs || 10));
+    const bytes = [];
+    const push = (...a) => { for (const v of a) bytes.push(v & 255); };
+    const pushStr = (s) => { for (let i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i)); };
+    const push16 = (v) => { bytes.push(v & 255, (v >> 8) & 255); };
+
+    pushStr("GIF89a");
+    push16(frames[0].width);
+    push16(frames[0].height);
+    push(0xF7, 0, 0);
+    const ct = this._gifColorTable();
+    for (let i = 0; i < ct.length; i++) bytes.push(ct[i]);
+
+    push(0x21, 0xFF, 0x0B);
+    pushStr("NETSCAPE2.0");
+    push(0x03, 0x01);
+    push16(opts.loop != null ? opts.loop : 0);
+    push(0x00);
+
+    for (const f of frames) {
+      push(0x21, 0xF9, 0x04, 0x04);
+      push16(f.delayCs != null ? Math.max(2, Math.round(f.delayCs)) : delayCs);
+      push(0x00, 0x00);
+      push(0x2C);
+      push16(0);
+      push16(0);
+      push16(f.width);
+      push16(f.height);
+      push(0x00);
+      push(8);
+      const data = this._lzw(f.indices, 8);
+      for (let i = 0; i < data.length; i += 255) {
+        const n = Math.min(255, data.length - i);
+        push(n);
+        for (let j = 0; j < n; j++) bytes.push(data[i + j]);
+      }
+      push(0x00);
+    }
+    push(0x3B);
+    return new Blob([new Uint8Array(bytes)], { type: "image/gif" });
   },
 
   reviewContext(samples, tMs) {

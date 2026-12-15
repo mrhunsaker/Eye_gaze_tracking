@@ -36,9 +36,10 @@ blank canvas — the original pixels are never copied:</p>
 <ul>
 <li><b>Schematic of the stimulus screen</b> — a faint 12×8 grid on a dark background, with
 the recorded gaze point drawn as a white crosshair plus a short fading trail.</li>
-<li><b>Eye-landmark inset</b> (top right) — MediaPipe eye-contour dots, eye corners, and
-the irises as larger bright dots. This is the actual biometric <i>signal</i> (iris position
-between the eye corners) with the face removed.</li>
+<li><b>Eye + nose landmark inset</b> (top right) — MediaPipe eye-contour dots, eye corners,
+the irises as larger bright dots, and the nose (bridge, tip, nostril wings) in green. This is
+the actual biometric <i>signal</i> (iris position between the eye corners, nose as a head-orientation
+anchor) with the face removed.</li>
 <li><b>Timecode</b> — bottom left, so the LLM can relate each frame to the recorded values
 supplied in the prompt text.</li>
 </ul>
@@ -62,7 +63,12 @@ points are plotted; the recomputed gaze is also saved as a new <code>.gaze.csv</
 <p class="hint">The build runs in real time — it takes about as long as the recording.
 Keep the tab visible. Landmark coordinates for <b>every frame</b> are saved to
 <code>&lt;label&gt;.landmarks.json</code> (compact eye/iris/anchor set; an optional full
-478-landmark export stays on this laptop). The landmark JSON is for local re-plotting and
+478-landmark export stays on this laptop). A <b>Save animation</b> button then downloads the
+build as an animated <code>&lt;label&gt;.anonymized.gif</code> at a chosen speed-up (default
+10×), and <b>Export animation + heatmap</b> writes <code>&lt;label&gt;.anonymized-heatmap.gif</code> —
+the same animation followed by frames that build the cumulative gaze heatmap up on the same
+gridded screen, ending on the full-session heatmap (areas without color were never fixated).
+The landmark JSON is for local re-plotting and
 audits — only the <code>.anonymized.webm</code> is meant for upload.</p>
 </div>
 
@@ -71,7 +77,7 @@ audits — only the <code>.anonymized.webm</code> is meant for upload.</p>
 <pre class="mermaid" role="img" aria-label="Diagram: Anonymize pipeline">
 ---
 accTitle: Anonymize pipeline
-accDescr: Flowchart of the anonymization stage. The session folder supplies the webcam recording, the session JSON, the calibration JSON, and the analysis gaze CSV. The build step scans every frame with MediaPipe or replots the saved gaze points, and redraws each frame from scratch as dots on a blank canvas. Two outputs are written to the session folder: the anonymized landmark video, which contains no face image and is the only artifact designed to be uploaded, and the per-frame landmark JSON, which stays on the laptop. The anonymized video is reviewed frame by frame by a vision LLM together with the recorded gaze values; the per-frame JSON replies are merged with the recorded points by the consensus engine into a consensus gaze CSV, a re-plotted refined anonymized video, and report files. The raw webcam recording never leaves the laptop at any point.
+accDescr: Flowchart of the anonymization stage. The session folder supplies the webcam recording, the session JSON, the calibration JSON, and the analysis gaze CSV. The build step scans every frame with MediaPipe or replots the saved gaze points, and redraws each frame from scratch as dots on a blank canvas. Three outputs are written to the session folder: the anonymized landmark video, which contains no face image and is the only artifact designed to be uploaded; the animation GIF and the animation plus cumulative-heatmap GIF at the chosen speed-up (the heatmap variant ends on the full-session heatmap, where areas without color were never fixated); and the per-frame landmark JSON, which stays on the laptop. The anonymized video is reviewed frame by frame by a vision LLM together with the recorded gaze values; the per-frame JSON replies are merged with the recorded points by the consensus engine into a consensus gaze CSV, a re-plotted refined anonymized video, and report files. The raw webcam recording never leaves the laptop at any point.
 ---
 
 flowchart LR
@@ -83,11 +89,12 @@ flowchart LR
   end
   subgraph B["Build (browser, real time)"]
     SCAN["MediaPipe scan of every frame<br>or replot of saved gaze points"]
-    DRAW["redraw each frame from scratch:<br>grid + gaze crosshair + eye-landmark inset"]
+    DRAW["redraw each frame from scratch:<br>grid + gaze crosshair + eye + nose inset"]
     SCAN --> DRAW
   end
   subgraph O["Outputs (session folder)"]
     AV["anonymized.webm<br>dots only, no face image"]
+    GIF["anonymized.gif +<br>anonymized-heatmap.gif<br>animations at chosen speed-up"]
     LJ["landmarks.json<br>per-frame landmarks (stays local)"]
   end
   subgraph R["Frame-by-frame LLM review"]
@@ -104,6 +111,7 @@ flowchart LR
   CAL --> SCAN
   SJ --> SCAN
   DRAW --> AV
+  DRAW --> GIF
   DRAW --> LJ
   AV -->|"the only upload-safe artifact"| VLM
   VLM --> PJ
