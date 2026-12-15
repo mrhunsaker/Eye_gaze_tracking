@@ -40,7 +40,7 @@ the screen's. Samples falling on letterbox bars are treated as not-on-video.</p>
 <h2>Anonymized-frame LLM verification</h2>
 <p>The anonymize step makes the verification pass possible without sending face imagery.
 Each sampled frame of the landmark-only video — gaze crosshair on a blank schematic plus an
-eye-landmark inset — is sent to the vision model together with the recorded gaze values for
+eye-and-nose landmark inset — is sent to the vision model together with the recorded gaze values for
 that moment and its neighbors. The model's independent measurement is the iris position
 between the eye-corner dots in the inset (the same per-eye offsets the landmark engine
 uses, now judged by the model), compared against the plotted recorded point; its per-frame

@@ -50,7 +50,7 @@ the requested JSON). OpenRouter model IDs are exact (e.g.
 <div class="card">
 <h2>Anonymize</h2>
 <ul>
-<li><b>What exactly is in the uploaded video?</b> — Only dots on a blank background: a gaze crosshair and trail on a gridded schematic of the stimulus screen, an inset of eye-landmark dots, and a timecode. No webcam pixel is ever copied; the frames are redrawn from MediaPipe landmark data. The <code>&lt;label&gt;.landmarks.json</code> stays local.</li>
+<li><b>What exactly is in the uploaded video?</b> — Only dots on a blank background: a gaze crosshair and trail on a gridded schematic of the stimulus screen, an inset of eye- and nose-landmark dots, and a timecode. No webcam pixel is ever copied; the frames are redrawn from MediaPipe landmark data. The <code>&lt;label&gt;.landmarks.json</code> stays local.</li>
 <li><b>Build is slow</b> — the anonymized video is recorded in real time (one pass over the recording). Keep the tab visible; the progress line shows elapsed/total.</li>
 <li><b>Gaze points look wrong in the anonymized video</b> — without a gaze CSV the points are recalculated from the recording; make sure the <code>.session.json</code> or <code>.calibration.json</code> loaded (calibrated builds are labeled in the status). Or run the analysis page first and rebuild with its gaze CSV.</li>
 <li><b>Review frames all fail</b> — same diagnosis as the refine page: <b>Test connection</b>, then the <b>Diagnostic log</b>. For Ollama the default model is <code>qwen3-vl:latest</code> — run <code>ollama pull qwen3-vl</code> if it is not installed, and check <code>OLLAMA_ORIGINS</code> (CORS) if requests never arrive.</li>

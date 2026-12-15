@@ -18,7 +18,7 @@ head movement defeats landmark tracking altogether.
 
 **Anonymization is built in.** Before any vision LLM is involved, the Anonymize tab
 converts the recording into a landmark-only video — a gaze crosshair on a blank schematic
-of the stimulus screen plus an inset of eye-landmark dots, with no face image — so a
+of the stimulus screen plus an inset of eye- and nose-landmark dots, with no face image — so a
 stronger cloud LLM can verify and correct the gaze track without ever seeing the student.
 Everything runs in the browser on ordinary laptops — no install, no build step, no server
 beyond a static file host.
@@ -39,8 +39,10 @@ beyond a static file host.
 - **Anonymization before any LLM sees the student** — the **Anonymize** tab rebuilds the
   recording as a **landmark-only video**: every frame redrawn from MediaPipe landmarks on a
   blank canvas (gaze crosshair + trail on a gridded schematic of the stimulus screen, inset
-  of eye-landmark dots, timecode — no face image), recorded to
-  `<label>.anonymized.webm`, the artifact designed to be safe to upload. It replots the
+  of eye- and nose-landmark dots, timecode — no face image), recorded to
+  `<label>.anonymized.webm`, the artifact designed to be safe to upload, with a
+  **Save animation** button that exports the same drawing as an animated GIF at a chosen
+  speed-up (default 10×). It replots the
   saved gaze CSV as-is **or** recalculates landmarks from the recording (calibration
   applied), saves per-frame landmark JSON, and can send the anonymized frames **frame by
   frame** to a vision LLM together with the recorded points (Ollama `qwen3-vl` locally by
