@@ -14,8 +14,9 @@
 <nav class="tabs">
   <a href="index.html" class="active">1 · Record</a>
   <a href="analyze.html">2 · Analyze gaze</a>
-  <a href="refine.html">3 · Refine (LLM)</a>
-  <a href="fusion.html">4 · Stimulus fusion</a>
+  <a href="anonymize.html">3 · Anonymize</a>
+  <a href="refine.html">4 · Refine (LLM)</a>
+  <a href="fusion.html">5 · Stimulus fusion</a>
 </nav>
 
 <main>
@@ -58,7 +59,7 @@
 
   <section class="card">
     <h2>3 · Save session</h2>
-    <p class="hint">Download both files — they are the input for <a href="analyze.html">gaze analysis</a>. Keep them together.</p>
+    <p class="hint">Download all the files — they are the input for <a href="analyze.html">gaze analysis</a>. Keep them together. The calibration is written to its own <code>.calibration.json</code> as well as inside the session JSON, so offline or later analysis can load it directly instead of depending on anything left in this browser.</p>
     <p class="status" aria-live="polite" id="saveStatus"></p>
     <div id="downloads"></div>
   </section>
@@ -341,6 +342,20 @@ function onRecordingStopped() {
   };
   lastCalibration = null;
   const jsonBlob = new Blob([JSON.stringify(session, null, 2)], { type: "application/json" });
+  let calibBlob = null;
+  if (session.calibration) {
+    const calibArtifact = {
+      schema: 1,
+      kind: "eye-gaze-calibration",
+      app: "eye-gaze-study",
+      created: new Date().toISOString(),
+      label: name,
+      method: session.calibration.method || "affine",
+      meanResidual: session.calibration.meanResidual,
+      points: session.calibration.points,
+    };
+    calibBlob = new Blob([JSON.stringify(calibArtifact, null, 2)], { type: "application/json" });
+  }
   const dl = $("downloads");
   dl.innerHTML = "";
   const mk = (label, blob, fname) => {
@@ -353,9 +368,11 @@ function onRecordingStopped() {
   };
   mk("⬇ " + name + ".webm", recBlob, name + ".webm");
   mk("⬇ " + name + ".session.json", jsonBlob, name + ".session.json");
+  if (calibBlob) mk("⬇ " + name + ".calibration.json", calibBlob, name + ".calibration.json");
   if (stimBlob) mk("⬇ " + name + ".stimulus.webm", stimBlob, name + ".stimulus.webm");
   status($("saveStatus"), "Saving session files…", "");
   const files = [[name + ".webm", recBlob], [name + ".session.json", jsonBlob]];
+  if (calibBlob) files.push([name + ".calibration.json", calibBlob]);
   if (stimBlob) files.push([name + ".stimulus.webm", stimBlob]);
   Promise.all(files.map(([fname, blob]) => Sessions.save(fname, blob, name)))
     .then((results) => {
