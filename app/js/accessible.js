@@ -68,6 +68,8 @@ const Accessible = {
   },
 
   describeCoverageGrid(counts, cols, rows, opts = {}) {
+    const cutoff = opts.cutoff || 0;
+    const density = opts.valueKind === "density";
     const total = [];
     let sum = 0;
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { total.push(counts[r][c]); sum += counts[r][c]; }
@@ -76,7 +78,7 @@ const Accessible = {
     let maxV = -1, maxC = 0, maxR = 0;
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        if (counts[r][c] === 0) empty.push({ c, r });
+        if (counts[r][c] <= cutoff) empty.push({ c, r });
         if (counts[r][c] > maxV) { maxV = counts[r][c]; maxC = c; maxR = r; }
       }
     }
@@ -85,13 +87,16 @@ const Accessible = {
     if (!sum) {
       return `No valid gaze samples were available, so no coverage can be described (${who}). Check that analysis produced valid samples before interpreting the plots.`;
     }
-    parts.push(`Across ${who}, gaze landed in ${cells - empty.length} of ${cells} screen regions (${this.pct((cells - empty.length) / cells)}); ${empty.length} region${empty.length === 1 ? "" : "s"} received no gaze at all.`);
+    const emptyDesc = density
+      ? `show no color (below the heat map's 2% display cutoff)`
+      : `received no gaze at all`;
+    parts.push(`Across ${who}, gaze landed in ${cells - empty.length} of ${cells} screen regions (${this.pct((cells - empty.length) / cells)}); ${empty.length} region${empty.length === 1 ? "" : "s"} ${emptyDesc}.`);
     if (empty.length) {
       const names = empty
         .slice(0, 12)
         .map((e) => `${this.regionName(e.c, e.r, cols, rows)} (x ${this.bandBounds(e.c, cols, "from left")}, y ${this.bandBounds(e.r, rows, "from top")})`);
       const more = empty.length > 12 ? ` — and ${empty.length - 12} more` : "";
-      parts.push(`Regions with no gaze: ${names.join("; ")}${more}.`);
+      parts.push(`${density ? "Colorless regions" : "Regions with no gaze"}: ${names.join("; ")}${more}.`);
       const colClusters = {}, rowClusters = {};
       for (const e of empty) {
         const cb = e.c < cols / 3 ? "left" : e.c >= (2 * cols) / 3 ? "right" : "center";
@@ -106,9 +111,13 @@ const Accessible = {
         }
       }
     } else {
-      parts.push("Every screen region received at least some gaze, so no field gap is suggested by this grid.");
+      parts.push(density
+        ? "Every screen region shows at least some color, so no field gap is suggested by this grid."
+        : "Every screen region received at least some gaze, so no field gap is suggested by this grid.");
     }
-    parts.push(`The most-looked region was ${this.regionName(maxC, maxR, cols, rows)} (${this.pct(maxV / sum, 1)} of all valid gaze samples).`);
+    parts.push(density
+      ? `The most-looked region was ${this.regionName(maxC, maxR, cols, rows)} (relative gaze density ${this.pct(maxV, 1)} of the session peak).`
+      : `The most-looked region was ${this.regionName(maxC, maxR, cols, rows)} (${this.pct(maxV / sum, 1)} of all valid gaze samples).`);
     if (opts.stimulusNote) parts.push(opts.stimulusNote);
     if (opts.caveat !== false) {
       parts.push("Interpret with care: a region only counts as a candidate blind spot if the stimulus actually visited it and the gaze pipeline had valid samples there. Confirm the valid-sample percentage before drawing conclusions.");
@@ -119,17 +128,17 @@ const Accessible = {
   describeHeatmap({ nSessions, coverage, thirds, gaps, emptyCellPct, engineNote }) {
     const parts = [];
     const who = nSessions === 1 ? "1 analyzed session" : `${nSessions} analyzed sessions`;
-    parts.push(`Across ${who}, gaze landed somewhere within ${this.pct(coverage)} of the fine screen grid; ${this.pct(emptyCellPct)} of regions were never fixated.`);
+    parts.push(`Across ${who}, gaze shows color within ${this.pct(coverage)} of the fine screen grid (the heat map's 2% color cutoff); ${this.pct(emptyCellPct)} of cells show no color (never or negligibly fixated).`);
     if (thirds) {
-      parts.push(`Gaze was distributed horizontally as left ${this.pct(thirds.left)}, center ${this.pct(thirds.centerCol)}, right ${this.pct(thirds.right)} of valid samples, and vertically as top ${this.pct(thirds.top)}, center ${this.pct(thirds.centerRow)}, bottom ${this.pct(thirds.bottom)}.`);
+      parts.push(`Gaze was distributed horizontally as left ${this.pct(thirds.left)}, center ${this.pct(thirds.centerCol)}, right ${this.pct(thirds.right)} of gaze density, and vertically as top ${this.pct(thirds.top)}, center ${this.pct(thirds.centerRow)}, bottom ${this.pct(thirds.bottom)}.`);
     }
     if (gaps && gaps.length) {
-      parts.push(`Screen thirds receiving under 2% of gaze — candidate field gaps: ${gaps.join("; ")}.`);
+      parts.push(`Screen thirds receiving under 2% of gaze density — candidate field gaps: ${gaps.join("; ")}.`);
     } else {
-      parts.push("No screen third received under 2% of gaze, so no coarse field gap is suggested.");
+      parts.push("No screen third received under 2% of gaze density, so no coarse field gap is suggested.");
     }
     if (engineNote) parts.push(engineNote);
-    parts.push("Use the maidr controls on the heat map (arrow keys, B for braille, S for sonification) to explore region-by-region counts.");
+    parts.push("Use the maidr controls on the heat map (arrow keys, B for braille, S for sonification) to explore region-by-region relative gaze density.");
     return parts.join(" ");
   },
 };
