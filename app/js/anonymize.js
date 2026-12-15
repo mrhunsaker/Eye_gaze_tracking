@@ -349,6 +349,7 @@ Answer with ONLY a JSON object:
       const result = await new Promise((resolve, reject) => {
         let settled = false;
         let cancelScan = null;
+        let scanSummary = null;
         const settle = async () => {
           if (settled) return;
           settled = true;
@@ -356,7 +357,7 @@ Answer with ONLY a JSON object:
           await new Promise((r) => setTimeout(r, 350));
           const rec = await stop();
           const animFrames = (await Promise.all(animFramePromises)).filter(Boolean);
-          resolve(Object.assign(rec, { animFrames }));
+          resolve(Object.assign(rec, { animFrames, scanSummary }));
         };
         if (opts.setCancel) {
           opts.setCancel(() => { if (cancelScan) cancelScan(); settle(); });
@@ -401,7 +402,8 @@ Answer with ONLY a JSON object:
             else fullFrames.push({ tMs: ts, lm: lm.map((p) => [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3)]) });
           }
           if (opts.onProgress) opts.onProgress(ts, durMs);
-        }, async () => {
+        }, async (summary) => {
+          scanSummary = summary || null;
           await settle();
         });
       });
@@ -424,6 +426,8 @@ Answer with ONLY a JSON object:
         recomputed: !useCsv && computed.length > 0,
         calibrated: !!fit,
         displayUsed: !!display,
+        detectErrors: result.scanSummary ? result.scanSummary.detectErrors : 0,
+        detectError: result.scanSummary ? result.scanSummary.firstDetectError : null,
       };
     } finally {
       URL.revokeObjectURL(url);

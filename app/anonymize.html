@@ -440,7 +440,14 @@ $("buildBtn").addEventListener("click", async () => {
     const src = built.recomputed
       ? `landmarks recalculated from the recording (${built.calibrated ? "calibrated" : "uncalibrated"})`
       : `recorded gaze CSV replotted (${built.computedGaze.length ? "" : "no"} recomputation needed)`;
-    status($("buildStatus"), `Anonymized video ready in ${secs}s — ${src}. ${built.frames.length} landmark frames, ${fmtTime(built.durMs)} duration. The .anonymized.webm contains only dots on a blank background and is the file designed to be safe to upload.`, "ok");
+    const faceCount = built.frames.filter((f) => f.face).length;
+    let warn = "";
+    if (built.detectErrors) {
+      warn += ` WARNING: face detection errored on ${built.detectErrors} frames (first error: ${String(built.detectError).slice(0, 160)}) — reload the page and rebuild; the inset will show "no eye landmarks" for those frames.`;
+    } else if (!faceCount) {
+      warn += " WARNING: MediaPipe found no face in any frame — the inset shows \"no eye landmarks\" and the landmark JSON has no points. Check that the webcam recording is the right file (not the stimulus capture) and that the face is visible in it.";
+    }
+    status($("buildStatus"), `Anonymized video ready in ${secs}s — ${src}. ${faceCount} of ${built.frames.length} frames had a face; ${fmtTime(built.durMs)} duration. The .anonymized.webm contains only dots on a blank background and is the file designed to be safe to upload.${warn}`, faceCount ? "ok" : "warn");
     $("reviewBtn").disabled = false;
     const animReady = !!(built.animFrames && built.animFrames.length);
     $("saveAnimBtn").disabled = !animReady;
