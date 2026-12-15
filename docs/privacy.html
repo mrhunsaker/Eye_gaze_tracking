@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>What stays on the laptop, what leaves, and under whose control</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html" class=active>Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="anonymize.html">Anonymize</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html" class=active>Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
 <main>
 
 <div class="card">
@@ -17,13 +17,20 @@
 <tr><th>Data</th><th>Where it is processed</th><th>Where it is stored</th></tr>
 <tr><td>Webcam recording</td><td>Browser only</td><td>Saved by the local server to <code>~/Documents/eye-gaze-tracking/</code> on the same laptop (browser-download fallback)</td></tr>
 <tr><td>Gaze features &amp; coordinates</td><td>Browser only</td><td>Session JSON / CSVs saved by the local server to <code>~/Documents/eye-gaze-tracking/</code> on the same laptop (browser-download fallback)</td></tr>
-<tr><td>Calibration data</td><td>Browser only</td><td>Session JSON</td></tr>
+<tr><td>Calibration data</td><td>Browser only</td><td>Session JSON and a standalone <code>&lt;label&gt;.calibration.json</code> in the session folder — saved artifacts, loadable later without the browser</td></tr>
+<tr><td>Landmarks (anonymize step)</td><td>Browser only</td><td><code>&lt;label&gt;.landmarks.json</code> in the session folder; the derived <code>&lt;label&gt;.anonymized.webm</code> contains dots on a blank background, no face image</td></tr>
+<tr><td>Anonymized landmark video (LLM review)</td><td>Frames of the <b>anonymized</b> video sent to your chosen LLM provider — dots on a blank background, <b>no face image</b></td><td>Provider-side per its policy; the video contains no identifiable imagery</td></tr>
 <tr><td>Stimulus frames (fusion)</td><td>Downscaled JPEGs sent to your chosen LLM provider</td><td>Provider-side per its policy</td></tr>
-<tr><td>Webcam frames (vision-LLM engine)</td><td>Downscaled JPEGs sent to your chosen LLM provider — <b>includes the student's face</b></td><td>Provider-side per its policy</td></tr>
+<tr><td>Webcam frames (vision-LLM engine / refine pass)</td><td>Downscaled JPEGs sent to your chosen LLM provider — <b>includes the student's face</b>. Avoided entirely by running the <a href="anonymize.html">anonymize</a> step and refining from the landmark-only video</td><td>Provider-side per its policy</td></tr>
 <tr><td>API keys</td><td>Browser</td><td>Local <code>.env</code> (gitignored, read only by <code>serve.py</code>) or pasted into the page; page memory, optionally <code>localStorage</code> on that laptop</td></tr>
 </table>
-<p class="hint">The landmark engine is fully offline. The vision-LLM analysis engine is the
-only feature that ever sends imagery of the student; fusion sends only stimulus imagery.
+<p class="hint">The landmark engine is fully offline. The vision-LLM analysis engine and the
+refine pass are the only features that ever send imagery of the student;
+fusion sends only stimulus imagery. The <b>anonymize</b> step exists so the refine pass does
+not have to send faces at all: it rebuilds the recording as a landmark-only video (gaze
+crosshair on a blank schematic + eye-landmark dots) that can be uploaded to a cloud vision
+LLM, or reviewed frame by frame with a local Ollama model (<code>qwen3-vl</code> by
+default) so nothing leaves the laptop at any step.
 Choosing the <b>Ollama (local)</b> provider keeps even those frames on this laptop — they
 go only to your own Ollama server.
 The save endpoint in <code>serve.py</code> writes only to your chosen data folder
@@ -33,8 +40,9 @@ change it), accepts requests from the local machine only, and never uploads anyt
 <div class="card">
 <h2>Consent and IRB guidance</h2>
 <ul>
-<li>Recordings are identifiable faces — collect, store, and share them per your consent and IRB obligations; the app does not anonymize or encrypt exports.</li>
-<li>If you use the vision-LLM analysis engine, disclose that facial frames are processed by a third-party AI service, and prefer providers with zero-retention agreements where possible.</li>
+<li>Recordings are identifiable faces — collect, store, and share them per your consent and IRB obligations; the app does not encrypt exports.</li>
+<li>When a cloud LLM is required, prefer the <a href="anonymize.html">anonymize</a> path: the uploaded artifact is a landmark-only video with no face image, so no identifiable imagery is processed by the third-party service. Keep the raw recording and the landmark JSON local — only the anonymized video is designed for upload.</li>
+<li>If you use the vision-LLM analysis engine or the refine pass on raw webcam frames, disclose that facial frames are processed by a third-party AI service, and prefer providers with zero-retention agreements where possible.</li>
 <li>Session labels appear in file names — avoid personally identifying labels if files may be shared.</li>
 </ul>
 </div>

@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>Every file the app reads and writes</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html" class=active>Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="anonymize.html">Anonymize</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html" class=active>Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
 <main>
 
 <div class="card">
@@ -27,14 +27,52 @@
 <tr><td><code>recorder</code></td><td>object</td><td>MIME type and webcam track settings (resolution, frame rate).</td></tr>
 </table>
 <p class="hint">Folder layout when running through the local server: each session writes
-<code>&lt;label&gt;_&lt;UTC %Y%m%d%H%M%S%f&gt;/.webm</code>, <code>.session.json</code>, and (if
+<code>&lt;label&gt;_&lt;UTC %Y%m%d%H%M%S%f&gt;/.webm</code>, <code>.session.json</code>,
+<code>.calibration.json</code> (when calibrated), and (if
 captured) <code>.stimulus.webm</code> into <code>~/Documents/eye-gaze-tracking/</code>; the
-analysis (<code>&lt;label&gt;.gaze.csv</code>, <code>&lt;label&gt;.fixations.csv</code>) and refine
+analysis (<code>&lt;label&gt;.gaze.csv</code>, <code>&lt;label&gt;.fixations.csv</code>), the
+anonymize step (<code>&lt;label&gt;.anonymized.webm</code>,
+<code>&lt;label&gt;.landmarks.json</code>,
+<code>&lt;label&gt;.anonymized-refined.webm</code>,
+<code>anonymize-refine-report.json</code>,
+<code>anonymize-llm-review.json</code>), and the refine
 (<code>consensus.gaze.csv</code>, <code>refine-report.json</code>,
 <code>gaze-coverage-frame1.png</code>) exports are saved into that same session folder.
-Cross-session exports (the cumulative heat map) and fusion exports, which have no single
+All analysis, anonymize, and refine pages accept the folder as input and match files by
+these saved names. Cross-session exports (the cumulative heat map) and fusion exports,
+which have no single
 session, go to an <code>analysis_&lt;timestamp&gt;</code> folder in the same place. Without the
 local server (GitHub Pages) everything falls back to browser downloads.</p>
+</div>
+<div class="card">
+<h2><code>&lt;label&gt;.calibration.json</code> (written by the recorder)</h2>
+<p>The calibration is written both inside the session JSON and as this standalone artifact,
+so offline or later analysis can load it directly. Fields: <code>schema</code> (1),
+<code>kind: "eye-gaze-calibration"</code>, <code>created</code>, <code>label</code>,
+<code>method</code> ("affine"), <code>meanResidual</code>, and <code>points</code> — the same
+<code>{x, y, exR, eyR, exL, eyL, yaw, pitch, n}</code> per-point list the session JSON
+carries. The analyze and anonymize pages accept this file and use it whenever the session
+JSON has no calibration.</p>
+</div>
+<div class="card">
+<h2><code>&lt;label&gt;.anonymized.webm</code> and <code>&lt;label&gt;.landmarks.json</code> (written by the anonymize step)</h2>
+<p>The anonymized video contains <b>no face image</b>: each frame is redrawn from MediaPipe
+landmarks as a gaze crosshair + fading trail on a blank gridded schematic of the stimulus
+screen, an inset of eye-landmark dots (contours, corners, irises), and a timecode. This is
+the artifact designed to be safe to upload to a cloud vision LLM. The landmarks JSON stores
+per-frame data locally (<code>privacy</code>, <code>label</code>,
+<code>offsetVideoStartAfterRecMs</code>, <code>coordinateSpace</code>, <code>source</code>
+— "gaze CSV replotted" or "landmarks recalculated from the recording" — <code>calibrated</code>,
+and <code>frames[]</code> with <code>{tMs, face, gaze:{x,y}, features, lm}</code>, where
+<code>lm</code> is a compact flat list of eye-contour, eyelid, anchor, and iris
+coordinates). An optional <code>&lt;label&gt;.landmarks-full.json</code> (all 478
+landmarks per frame, rounded to 3 decimals) is available but stays on this laptop.</p>
+<p>After the LLM review, <code>&lt;label&gt;.anonymized-refined.webm</code> re-plots the
+corrected track (corrected crosshair in white, original point in gray where they differ),
+<code>anonymize-refine-report.json</code> has the same shape as the refine report with the
+consensus samples in video-rect coordinates, and <code>anonymize-llm-review.json</code>
+records every LLM frame call (provider, model, per-frame reply with <code>track_ok</code>
+and <code>note</code>, or the error).</p>
 </div>
 <div class="card">
 <h2><code>&lt;label&gt;.gaze.csv</code> (written by the analyzer)</h2>

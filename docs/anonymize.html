@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anonymize guide — Eye Gaze Study</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site"><h1>Eye Gaze Study</h1><p>A landmark-only video — the privacy step before any vision LLM sees the student</p></header>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="anonymize.html" class=active>Anonymize</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
+<main>
+
+<div class="card">
+<h2>Why this step exists</h2>
+<p>The refine page's LLM pass sends downscaled <b>webcam frames</b> — imagery of the
+student's face — to the vision provider. For many studies (minors, IRB consent terms,
+school policies) that is not acceptable for a cloud service. The <b>Anonymize</b> tab
+makes cloud refinement possible without ever uploading a face: it converts the webcam
+recording into a <b>landmark-only video</b> — colored dots on a blank background that
+carry the gaze signal but no image of the student — and a per-frame <b>landmark JSON</b>.
+That video is the artifact designed to be safe to upload to a more powerful LLM than you
+can run locally.</p>
+</div>
+
+<div class="card">
+<h2>What the anonymized video shows</h2>
+<p>Every frame of the recording is scanned with MediaPipe and redrawn from scratch on a
+blank canvas — the original pixels are never copied:</p>
+<ul>
+<li><b>Schematic of the stimulus screen</b> — a faint 12×8 grid on a dark background, with
+the recorded gaze point drawn as a white crosshair plus a short fading trail.</li>
+<li><b>Eye-landmark inset</b> (top right) — MediaPipe eye-contour dots, eye corners, and
+the irises as larger bright dots. This is the actual biometric <i>signal</i> (iris position
+between the eye corners) with the face removed.</li>
+<li><b>Timecode</b> — bottom left, so the LLM can relate each frame to the recorded values
+supplied in the prompt text.</li>
+</ul>
+<p>No face image is recorded; the output <code>&lt;label&gt;.anonymized.webm</code> is the
+file intended to leave the laptop.</p>
+</div>
+
+<div class="card">
+<h2>Two ways to build it</h2>
+<p>Load the session <b>folder</b> (the <code>.webm</code>, <code>.session.json</code>,
+<code>.calibration.json</code>, and any <code>.gaze.csv</code> load automatically by
+nomenclature). Then both of these paths produce the same kind of video:</p>
+<ul>
+<li><b>Replot the recorded points</b> — when a <code>.gaze.csv</code> from the analysis
+page is present, its saved landmark points are replotted frame by frame as-is.</li>
+<li><b>Recalculate from the recording</b> — with no gaze CSV, MediaPipe landmarks are
+recomputed from the <code>.webm</code> during the build (applying the session calibration
+or the standalone <code>.calibration.json</code> when present), and the freshly computed
+points are plotted; the recomputed gaze is also saved as a new <code>.gaze.csv</code>.</li>
+</ul>
+<p class="hint">The build runs in real time — it takes about as long as the recording.
+Keep the tab visible. Landmark coordinates for <b>every frame</b> are saved to
+<code>&lt;label&gt;.landmarks.json</code> (compact eye/iris/anchor set; an optional full
+478-landmark export stays on this laptop). The landmark JSON is for local re-plotting and
+audits — only the <code>.anonymized.webm</code> is meant for upload.</p>
+</div>
+
+<div class="card">
+<h2>Frame-by-frame LLM review</h2>
+<p>Step 3 on the page uploads the anonymized video to a vision LLM — one sampled frame per
+call, each frame accompanied in the prompt by the <b>recorded gaze values</b> for that
+moment (and the neighboring samples). The model is asked to judge the plotted track from
+the eye geometry in the inset and the trajectory, and to answer with a per-frame JSON:</p>
+<pre><code>{"face_detected": true, "eyes_closed": false, "looking_at_screen": true,
+ "gaze_x": 0.5, "gaze_y": 0.5, "confidence": 0.5, "quality": "good",
+ "track_ok": true, "note": "short reason"}</code></pre>
+<ul>
+<li><b>Ollama is the default provider</b> (model defaults to <code>qwen3-vl:latest</code>)
+— a fully local pass that keeps even the anonymized frames on this laptop.</li>
+<li>For a stronger model, upload the downloaded <code>.anonymized.webm</code> to any cloud
+vision LLM (or run the page's sender against OpenRouter/OpenAI/Anthropic/Gemini) — the
+video contains dots, not a face.</li>
+<li><b>Test connection</b> and the <b>Diagnostic log</b> work exactly as on the refine
+page: the log records every call's duration, result, and the raw reply on failure.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Consensus, re-plotting, and exports</h2>
+<p>The LLM's per-frame JSON is compared with the recorded landmark points by the same
+consensus engine the refine page uses (agreement anchors → smooth correction field, gap
+re-fill, audited <code>source</code> per sample). Outputs, all saved into the session
+folder:</p>
+<ul>
+<li><b><code>consensus.gaze.csv</code></b> — the refined track, same format as the refine
+page's output and ready for the fusion page.</li>
+<li><b><code>anonymize-refine-report.json</code></b> — stats, anchors, and the full
+per-sample consensus.</li>
+<li><b><code>anonymize-llm-review.json</code></b> — every LLM frame call: reply, verdict
+(<code>track_ok</code>, note), or the error.</li>
+<li><b>Re-plotted refined video</b> (<code>&lt;label&gt;.anonymized-refined.webm</code>) —
+the anonymized video redrawn with the corrected track: corrected crosshair in white, the
+original recorded point in gray where the two differ, so you can see exactly what the LLM
+changed.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Recommended workflow with a cloud LLM</h2>
+<ol>
+<li>Record and analyze as usual (the recording never leaves the laptop at any step).</li>
+<li>On the Anonymize tab, build the landmark video and download the
+<code>.anonymized.webm</code>.</li>
+<li>Either run the review from the page (cloud provider of your choice — only anonymized
+frames are sent), or upload the file to a stronger cloud vision model yourself and collect
+its per-frame JSON.</li>
+<li>The consensus CSV / re-plotted video give you the refined track for fusion, and the
+student's face never left your machine.</li>
+</ol>
+</div>
+
+</main>
+<footer class="site">Eye Gaze Study · Apache-2.0 · <a href="https://github.com/mrhunsaker/Eye_gaze_tracking">source on GitHub</a> · app runs entirely in your browser</footer>
+</body>
+</html>

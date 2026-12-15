@@ -8,15 +8,19 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>Two offline engines, plots, heat maps, and visual-field-gap reports</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html" class=active>Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html" class=active>Analysis</a><a href="anonymize.html">Anonymize</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
 <main>
 
 <div class="card">
 <h2>Loading sessions</h2>
-<p>Add one or more <code>.webm</code> recordings and their matching
-<code>.session.json</code> files (matched by file-name prefix). Multiple sessions aggregate
-into the cumulative heat map. Sessions without a recording (JSON only) are ignored by the
-engines but keep the table informative.</p>
+<p>The fast path is the <b>Session folder</b> picker: select the one folder holding the
+session and the <code>.webm</code> recording, <code>.session.json</code>, and
+<code>.calibration.json</code> are matched automatically by their saved names (multiple
+sessions in one folder load as multiple rows). Individual file selection still works.
+Multiple sessions aggregate into the cumulative heat map. A standalone
+<code>.calibration.json</code> is used whenever the session JSON has no calibration, so
+later or offline analysis works from the saved artifacts alone. Sessions without a
+recording (JSON only) are ignored by the engines but keep the table informative.</p>
 </div>
 <div class="card">
 <h2>Engine: Landmarks (MediaPipe)</h2>

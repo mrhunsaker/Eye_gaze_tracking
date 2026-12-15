@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>Windows executable — a clickable icon that opens the app in your browser</p></header>
-<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html" class=active>Windows app</a></nav>
+<nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="anonymize.html">Anonymize</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html">Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html" class=active>Windows app</a></nav>
 <main>
 
 <div class="card">
@@ -102,6 +102,32 @@ and use that in the browser.</li>
 <li><b>Camera permission</b>: the first recording asks for webcam access like any website;
 allow it for <code>127.0.0.1</code>.</li>
 </ul>
+</div>
+
+<div class="card">
+<h2>Licensing note (PyInstaller and Apache-2.0)</h2>
+<p>The build script uses <a href="https://pyinstaller.org">PyInstaller</a>, which is
+GPL-licensed — but the GPL covers the <i>tool</i>, not its output: PyInstaller's bootloader
+ships with an explicit exception stating that executables produced with it are <b>not</b>
+subject to the GPL, so distributing <code>EyeGazeStudy.exe</code> under Apache-2.0 is
+generally considered fine (the exception covers static and dynamic linking of the
+bootloader). If you prefer a toolchain with no GPL component at all, the output of this app
+— a static web app plus a small loopback server — makes several Apache-2.0-compatible
+options practical:</p>
+<ul>
+<li><b>Nuitka</b> (Apache-2.0) — compiles <code>serve.py</code> to C and builds a
+standalone Windows binary: <code>uv run --with nuitka python -m nuitka --standalone
+--onefile --include-data-dir=app=app --include-data-dir=docs=docs serve.py</code>.</li>
+<li><b>cx_Freeze</b> (permissive PSF-style license) or <b>Briefcase</b> (BSD) — conventional
+freeze/packaging alternatives.</li>
+<li><b>No compiler at all</b> — ship the Windows <i>embeddable</i> CPython distribution
+(PSF license) unzipped next to the repo with a one-line <code>.bat</code> that runs
+<code>python serve.py</code>; the app itself is pure HTML/JS, so nothing needs freezing.</li>
+</ul>
+<p class="hint">Whatever toolchain you choose, keep the Apache-2.0 <code>LICENSE</code> and
+NOTICE file with the distribution. Verify the bootloader exception text in the PyInstaller
+version you build with before redistributing; it has been stable for years but is the
+load-bearing clause.</p>
 </div>
 
 </main>
