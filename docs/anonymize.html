@@ -37,7 +37,8 @@ blank canvas — the original pixels are never copied:</p>
 <li><b>Schematic of the stimulus screen</b> — a faint 12×8 grid on a dark background, with
 the recorded gaze point drawn as a white crosshair plus a short fading trail.</li>
 <li><b>Eye + nose landmark inset</b> (top right) — MediaPipe eye-contour dots, eye corners,
-the irises as larger bright dots, and the nose (bridge, tip, nostril wings) in green. This is
+the irises as larger bright dots, and the nose (bridge, tip, nostril wings) in green, mirrored
+horizontally to match the student's on-screen orientation rather than the webcam's parity. This is
 the actual biometric <i>signal</i> (iris position between the eye corners, nose as a head-orientation
 anchor) with the face removed.</li>
 <li><b>Timecode</b> — bottom left, so the LLM can relate each frame to the recorded values

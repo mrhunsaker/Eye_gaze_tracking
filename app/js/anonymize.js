@@ -4,7 +4,7 @@ const Anonymize = {
   REVIEW_PROMPT: `Anonymized frame from an eye-gaze study. The image is a schematic of the stimulus screen the student watched — no face image is present anywhere:
 - Black background with a faint 12x8 grid (each cell is 8.3% of the screen width/height).
 - The white crosshair and the trailing dots show the RECORDED gaze track (computed from MediaPipe face landmarks) at this moment.
-- The inset box (top right) shows only MediaPipe landmark dots for the eyes (contours, eye corners, and the irises as larger bright dots) and the nose (bridge, tip, and nostril wings in green).
+- The inset box (top right) shows only MediaPipe landmark dots for the eyes (contours, eye corners, and the irises as larger bright dots) and the nose (bridge, tip, and nostril wings in green). It is mirrored horizontally to match the student's on-screen orientation, not the webcam's — a leftward eye turn appears on the left side of the inset, matching the plotted gaze on the screen.
 The text after this message gives the recorded values for this frame.
 
 Your task: from the eye geometry in the inset (iris position between the eye corners and eyelids, relative eye aperture) and the shape of the recorded trajectory, judge where the student was looking on the screen, and whether the recorded point is plausible.
@@ -134,7 +134,7 @@ Answer with ONLY a JSON object:
       if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(ox + p.x * pw, oy + p.y * ph, r, 0, 2 * Math.PI);
+      ctx.arc(ox + (1 - p.x) * pw, oy + p.y * ph, r, 0, 2 * Math.PI);
       ctx.fill();
     };
     const rSmall = Math.max(1.2, pw * 0.008);
