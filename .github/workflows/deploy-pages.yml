@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.retry_deployment.outputs.page_url || steps.final_deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Assemble site (docs + app under /app)
@@ -32,4 +32,18 @@ jobs:
         with:
           path: site
       - id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Wait before retrying deployment
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 10
+      - id: retry_deployment
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Wait before final deployment attempt
+        if: steps.retry_deployment.outcome == 'failure'
+        run: sleep 10
+      - id: final_deployment
+        if: steps.retry_deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
