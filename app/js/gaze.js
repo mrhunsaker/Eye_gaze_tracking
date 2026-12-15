@@ -32,6 +32,7 @@ function solveLinearSystem(A, b) {
 }
 
 window.GazeKit = {
+  _lastDetectTs: new WeakMap(),
   CALIBRATION_POINTS: [
     [0.1, 0.1], [0.5, 0.1], [0.9, 0.1],
     [0.1, 0.5], [0.5, 0.5], [0.9, 0.5],
@@ -128,12 +129,15 @@ window.GazeKit = {
     let finished = false;
     let lastTime = -1;
     let lastProgress = performance.now();
+    let detectTs = GazeKit._lastDetectTs.get(landmarker) || 0;
+    let detectErrors = 0;
+    let firstDetectError = null;
     const useRVFC = typeof video.requestVideoFrameCallback === "function";
     const finish = () => {
       if (finished) return;
       finished = true;
       clearInterval(watchdog);
-      onDone();
+      onDone({ frames: i, detectErrors, firstDetectError });
     };
     const watchdog = setInterval(() => {
       if (stop || finished) { clearInterval(watchdog); return; }
@@ -150,7 +154,14 @@ window.GazeKit = {
       last = ts;
       let res = null;
       if (video.readyState >= 2) {
-        try { res = landmarker.detectForVideo(video, ts); } catch (e) { res = null; }
+        detectTs = Math.max(detectTs + 1, ts);
+        try { res = landmarker.detectForVideo(video, detectTs); }
+        catch (e) {
+          detectErrors++;
+          if (!firstDetectError) firstDetectError = e && e.message ? e.message : String(e);
+          res = null;
+        }
+        GazeKit._lastDetectTs.set(landmarker, detectTs);
       }
       if (i % stride === 0) onFrame(ts, res);
       i++;
