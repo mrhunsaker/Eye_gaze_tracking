@@ -71,9 +71,26 @@ the same animation with the cumulative gaze heatmap overlay <b>developing in ste
 animation</b> (each frame shows the heatmap accumulated up to that moment), so the final
 frame is the full-session heatmap — identical to the analysis page's
 <code>cumulative-heatmap.png</code>, since both use the same 48×27 grid, weighted blur, and
-color scale (areas without color were never fixated).
+color scale. Every frame is colored against the <b>session-final peak</b>, and a cell is
+painted from its first fixation onward: <b>color appears once and never fades or
+vanishes</b>, however faint, so areas without color at the end were <b>never fixated</b> —
+exactly the property that makes the final frame usable for spotting visual-field gaps
+(see the lower-right blind-spot example in the <a href="analysis.html">analysis guide</a>).
 The landmark JSON is for local re-plotting and
 audits — only the <code>.anonymized.webm</code> is meant for upload.</p>
+<pre class="mermaid" role="img" aria-label="Diagram: Heatmap overlay frame normalization">
+---
+accTitle: Heatmap overlay frame normalization
+accDescr: Flowchart of how the heatmap overlay stays truthful while it develops with the animation. Gaze samples up to each animation frame accumulate into that frame's fixation grid. Before any frame is painted, the full-session grid is blurred and its peak value computed; every frame is then colored against that same session-final peak. A cell with at least one fixation so far is painted, with brightness and hue from its density relative to the session peak; a cell with no fixations yet stays colorless. Because fixation counts only accumulate, color appears at a cell's first fixation and never fades or vanishes, and the final frame equals the full-session heatmap used by the analysis page.
+---
+flowchart LR
+  G["gaze samples ≤ frame time"] --> A["that frame's<br>fixation grid"]
+  F["full-session grid"] --> M["blur → peak =<br>session-final maximum"]
+  A --> P{"any fixation<br>in cell so far?"}
+  M --> P
+  P -- "yes" --> C["paint, brightness =<br>density / session peak"]
+  P -- "no" --> E["colorless<br>(not fixated yet)"]
+</pre>
 </div>
 
 <div class="card">
@@ -81,7 +98,7 @@ audits — only the <code>.anonymized.webm</code> is meant for upload.</p>
 <pre class="mermaid" role="img" aria-label="Diagram: Anonymize pipeline">
 ---
 accTitle: Anonymize pipeline
-accDescr: Flowchart of the anonymization stage. The session folder supplies the webcam recording, the session JSON, the calibration JSON, and the analysis gaze CSV. The build step scans every frame with MediaPipe or replots the saved gaze points, and redraws each frame from scratch as dots on a blank canvas. Three outputs are written to the session folder: the anonymized landmark video, which contains no face image and is the only artifact designed to be uploaded; the sped-up animation WebM clip and the animation plus cumulative-heatmap WebM clip at the chosen speed-up (the heatmap overlay develops in step with the animation and its final frame is the full-session heatmap, identical to the analysis page's cumulative heatmap, where areas without color were never fixated); and the per-frame landmark JSON, which stays on the laptop. The anonymized video is reviewed frame by frame by a vision LLM together with the recorded gaze values; the per-frame JSON replies are merged with the recorded points by the consensus engine into a consensus gaze CSV, a re-plotted refined anonymized video, and report files. The raw webcam recording never leaves the laptop at any point.
+accDescr: Flowchart of the anonymization stage. The session folder supplies the webcam recording, the session JSON, the calibration JSON, and the analysis gaze CSV. The build step scans every frame with MediaPipe or replots the saved gaze points, and redraws each frame from scratch as dots on a blank canvas. Three outputs are written to the session folder: the anonymized landmark video, which contains no face image and is the only artifact designed to be uploaded; the sped-up animation WebM clip and the animation plus cumulative-heatmap WebM clip at the chosen speed-up (the heatmap overlay develops in step with the animation and its final frame is the full-session heatmap, identical to the analysis page's cumulative heatmap, where areas without color were never fixated; every frame is colored against the session-final peak, so color appears at a cell's first fixation and never fades or vanishes); and the per-frame landmark JSON, which stays on the laptop. The anonymized video is reviewed frame by frame by a vision LLM together with the recorded gaze values; the per-frame JSON replies are merged with the recorded points by the consensus engine into a consensus gaze CSV, a re-plotted refined anonymized video, and report files. The raw webcam recording never leaves the laptop at any point.
 ---
 
 flowchart LR

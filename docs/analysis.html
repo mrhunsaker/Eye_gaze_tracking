@@ -71,12 +71,50 @@ which models are installed, is <code>ollama pull</code> needed) without sending 
 <li><b>Gaze-over-time plot</b> — blue: horizontal gaze (x), orange: vertical (y), both normalized 0–1 over the presentation area. Green dots are fixations (size ∝ duration).</li>
 <li><b>Fixations</b> — samples moving slower than the speed threshold (default 0.12 screen-widths/s) sustained ≥120 ms. Lower the threshold for more, shorter fixations.</li>
 <li><b>Cumulative heat map</b> — all analyzed sessions overlaid; vision-LLM sessions contribute zone-level (3×3) density. Export as PNG.</li>
-<li><b>Visual-field-gap report</b> — coverage of the screen grid, horizontal/vertical distributions across thirds, and any third receiving &lt;2% of gaze is listed as a possible gap.</li>
+<li><b>Visual-field-gap report</b> — coverage of the screen grid (cells with at least one fixation), horizontal/vertical distributions across thirds, and any third receiving &lt;2% of gaze density is listed as a possible gap.</li>
 <li><b>Exports</b> — the original gaze CSV (<code>&lt;label&gt;.gaze.csv</code>, both recording-time and
 stimulus-time columns) is saved automatically into the session folder when a run finishes; the
 fixations CSV and heat-map PNG are one-click exports. The gaze CSV is what the refine page calls
 the <b>Original gaze CSV</b> and what the fusion page scores.</li>
 </ul>
+</div>
+<div class="card">
+<h2>How the heat map decides color</h2>
+<p>The heat map is built to answer one question unambiguously: <b>where did the student never
+look?</b> The rules, in order:</p>
+<ol>
+<li><b>Color ⇔ at least one fixation.</b> Any grid cell that received at least one gaze
+sample is painted — always, even if its relative density is far under 2% of the session
+peak. A single fleeting fixation stays visible as a faint green tint.</li>
+<li><b>Color never goes away.</b> Fixation counts only accumulate, so a cell that has color
+keeps it to the end of the session — in the cumulative heat map and, frame by frame, in the
+anonymized heatmap video. Intensity never decreases between frames.</li>
+<li><b>Relative density applied after.</b> Brightness and color (green → yellow → red) come
+from the cell's blurred density relative to the session's peak cell, so hotspots and faint
+regions remain comparable.</li>
+</ol>
+<p>Therefore <b>colorless means never fixated</b> — exactly — in the on-page heat map, the
+exported PNG, the final frame of <code>&lt;label&gt;.anonymized-heatmap.webm</code>, and the
+maidr gap narrative. The &lt;2% screen-thirds flags are a separate, relative measure of how
+gaze was <i>distributed</i>; they never remove color from the picture.</p>
+<pre class="mermaid" role="img" aria-label="Diagram: How the heat map decides color">
+---
+accTitle: Heat map color rules
+accDescr: Flowchart of the heat map coloring rules. Gaze samples from all analyzed sessions accumulate into fixation counts on a 48 by 27 grid. Each cell with a count greater than zero is painted with color, and its brightness and hue come from the cell's blurred density normalized by the session's peak cell, so one fleeting fixation stays visible as faint green while hotspots glow red. A cell with zero count is left colorless, meaning never fixated. Counts only accumulate, so color once given is never removed, and colorless areas mean exactly that the student never looked there.
+---
+flowchart LR
+  S["gaze samples<br>(all analyzed sessions)"] --> A["accumulate fixation counts<br>48 × 27 grid"]
+  A --> P{"cell count > 0?"}
+  P -- "no" --> E["leave colorless<br>= never fixated"]
+  P -- "yes" --> B["2-pass weighted blur →<br>normalize by session peak"]
+  B --> C["paint: green → yellow → red<br>by relative density"]
+</pre>
+<p>An example of the result — the anonymized animation with the heatmap overlay developing,
+where the lower-right quadrant never receives color (a lower-right visual-field blind spot):</p>
+<p><img src="img/anonymized-heatmap-blind-spot.gif" alt="Sped-up anonymized landmark-only animation with the cumulative gaze heatmap overlaid; the lower-right quadrant of the stimulus schematic never receives color, revealing a lower-right visual-field blind spot" style="max-width:100%;border:1px solid var(--border);border-radius:8px"><br>
+<i>The white crosshair and trail are the recorded gaze on a blank stimulus schematic (no face
+image); the overlay is the cumulative heatmap, colored at first fixation and never faded. The
+final frame is the full-session heat map, identical to the analysis page's.</i></p>
 </div>
 <div class="card">
 <h2>Accessible data exploration (maidr)</h2>
