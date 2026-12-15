@@ -105,7 +105,7 @@
   <section class="card">
     <h2>4 · Cumulative heat map &amp; visual field gaps</h2>
     <p class="hint">Aggregated across all analyzed sessions. Dark regions are screen areas the student(s) rarely or never looked at.</p>
-    <canvas id="heatmap" width="960" height="540" class="plot" style="max-width:960px" role="img" aria-label="Cumulative heat map of gaze positions aggregated across sessions. Brighter areas received more looking; outlined cells received under 2 percent of gaze and are candidate visual-field gaps."></canvas>
+    <canvas id="heatmap" width="960" height="540" class="plot" style="max-width:960px" role="img" aria-label="Cumulative heat map of gaze positions aggregated across sessions. Brighter areas received more looking; colorless cells fell below 2 percent of the session's peak gaze density and are candidate visual-field gaps."></canvas>
     <div class="summary" id="gapReport" style="margin-top:10px">No sessions analyzed yet.</div>
     <div class="note" id="gapNarrative" style="margin-top:10px;white-space:pre-line" role="region" aria-label="Plain-language description of what the heat map and gap analysis show">Run the analysis to generate a plain-language description of the heat map and any visual-field gaps, readable here and explorable with the maidr controls on the heat map.</div>
     <div class="row" style="margin-top:8px">
@@ -565,7 +565,7 @@ function renderHeatmap() {
   const res = drawHeatmap($("heatmap"), grids);
   const n = analyzed.length;
   const vlmCount = analyzed.filter((s) => s.engine === "vlm").length;
-  const lines = [`Sessions aggregated: ${n}`, `Screen coverage: ${fmtPct(res.coverage)} of grid cells ever fixated (${fmtPct(1 - res.coverage)} never fixated).`];
+  const lines = [`Sessions aggregated: ${n}`, `Screen coverage: ${fmtPct(res.coverage)} of grid cells above the heat map's 2% color cutoff (${fmtPct(res.emptyCellPct)} colorless — never or negligibly fixated).`];
   if (vlmCount) {
     lines.push(`Note: ${vlmCount} vision-LLM session(s) contribute zone-level (3×3) density, so per-cell coverage is coarse for them.`);
   }
@@ -586,19 +586,20 @@ function renderHeatmap() {
 
   const GC = 12, GR = 8;
   const fw = Heatmap.COLS / GC, fh = Heatmap.ROWS / GR;
-  const blockCounts = [];
+  const blockDensity = [];
   for (let br = 0; br < GR; br++) {
     const row = [];
     for (let bc = 0; bc < GC; bc++) {
-      let v = 0;
+      let v = 0, cells = 0;
       for (let r = Math.floor(br * fh); r < Math.floor((br + 1) * fh); r++) {
         for (let c = Math.floor(bc * fw); c < Math.floor((bc + 1) * fw); c++) {
-          v += res.total[r * Heatmap.COLS + c];
+          v += res.max > 0 ? res.blurred[r * Heatmap.COLS + c] / res.max : 0;
+          cells++;
         }
       }
-      row.push(v);
+      row.push(cells ? v / cells : 0);
     }
-    blockCounts.push(row);
+    blockDensity.push(row);
   }
   const labels = window.Accessible.gridLabels(GC, GR);
   window.Accessible.register(window.Accessible.maidrHeat({
@@ -606,15 +607,15 @@ function renderHeatmap() {
     title: "Cumulative gaze heat map",
     subtitle: `${n} session${n === 1 ? "" : "s"} aggregated, 12 by 8 screen regions`,
     xLabels: labels.xLabels, yLabels: labels.yLabels,
-    points: blockCounts,
-    fillLabel: "Gaze samples in region",
+    points: blockDensity,
+    fillLabel: "Relative gaze density (fraction of session peak)",
   }));
   const engineNote = vlmCount ? `Note: ${vlmCount} vision-LLM session(s) contribute zone-level (3×3) density, so their per-region counts are coarse.` : "";
   const stimulusNote = "The stim-generate stimulus is designed to visit every screen region with at least two objects, so a region with no gaze here is a candidate visual-field gap rather than a hole in the stimulus.";
   $("gapNarrative").textContent =
     window.Accessible.describeHeatmap({ nSessions: n, coverage: res.coverage, thirds: res.thirds, gaps: res.gaps, emptyCellPct: res.emptyCellPct, engineNote }) +
     "\n\n" +
-    window.Accessible.describeCoverageGrid(blockCounts, GC, GR, { nSessions: n, stimulusNote });
+    window.Accessible.describeCoverageGrid(blockDensity, GC, GR, { nSessions: n, stimulusNote, cutoff: Heatmap.COLOR_CUTOFF, valueKind: "density" });
 }
 
 $("exportHeatBtn").addEventListener("click", () => {

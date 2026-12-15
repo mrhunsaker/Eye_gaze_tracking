@@ -1,6 +1,7 @@
 const Heatmap = {
   COLS: 48,
   ROWS: 27,
+  COLOR_CUTOFF: 0.02,
 
   newGrid() {
     return new Float32Array(this.COLS * this.ROWS);
@@ -63,6 +64,43 @@ const Heatmap = {
     return max;
   },
 
+  summarize(total) {
+    const { COLS, ROWS } = this;
+    const blurred = this.blur(total, 2);
+    let max = 0;
+    for (const v of blurred) max = Math.max(max, v);
+    let activeCells = 0, sum = 0;
+    for (const v of blurred) {
+      sum += v;
+      if (max > 0 && v / max > this.COLOR_CUTOFF) activeCells++;
+    }
+    const coverage = activeCells / (COLS * ROWS);
+    const band = (from, to, axis) => {
+      let n = 0;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const v = axis === "col" ? c : r;
+          if (v >= from && v < to) n += blurred[r * COLS + c];
+        }
+      }
+      return sum > 0 ? n / sum : 0;
+    };
+    const C = COLS, R = ROWS;
+    const thirds = {
+      left: band(0, C / 3, "col"),
+      centerCol: band(C / 3, (2 * C) / 3, "col"),
+      right: band((2 * C) / 3, C, "col"),
+      top: band(0, R / 3, "row"),
+      centerRow: band(R / 3, (2 * R) / 3, "row"),
+      bottom: band((2 * R) / 3, R, "row"),
+    };
+    const gaps = [];
+    for (const [name, v] of Object.entries(thirds)) {
+      if (v < this.COLOR_CUTOFF) gaps.push(`${name}: ${fmtPct(v)} of gaze`);
+    }
+    return { coverage, gaps, thirds, emptyCellPct: 1 - coverage, blurred, max, total };
+  },
+
   progressiveGrids(sortedPts, times) {
     const grids = [];
     const grid = this.newGrid();
@@ -121,36 +159,9 @@ function drawHeatmap(canvas, grids) {
 
   const total = new Float32Array(Heatmap.COLS * Heatmap.ROWS);
   for (const g of grids) for (let i = 0; i < total.length; i++) total[i] += g[i];
-  paintHeatmap(ctx, total, W, H);
-
-  const sum = total.reduce((a, b) => a + b, 0);
-  const activeCells = total.filter((v) => v > 0).length;
-  const coverage = activeCells / total.length;
-
-  const band = (from, to, axis) => {
-    let n = 0;
-    for (let r = 0; r < Heatmap.ROWS; r++) {
-      for (let c = 0; c < Heatmap.COLS; c++) {
-        const v = axis === "col" ? c : r;
-        if (v >= from && v < to) n += total[r * Heatmap.COLS + c];
-      }
-    }
-    return sum > 0 ? n / sum : 0;
-  };
-  const C = Heatmap.COLS, R = Heatmap.ROWS;
-  const thirds = {
-    left: band(0, C / 3, "col"),
-    centerCol: band(C / 3, (2 * C) / 3, "col"),
-    right: band((2 * C) / 3, C, "col"),
-    top: band(0, R / 3, "row"),
-    centerRow: band(R / 3, (2 * R) / 3, "row"),
-    bottom: band((2 * R) / 3, R, "row"),
-  };
-  const gaps = [];
-  for (const [name, v] of Object.entries(thirds)) {
-    if (v < 0.02) gaps.push(`${name}: ${fmtPct(v)} of gaze`);
-  }
-  return { coverage, gaps, thirds, emptyCellPct: 1 - coverage, total };
+  const res = Heatmap.summarize(total);
+  paintHeatmap(ctx, total, W, H, res.max);
+  return res;
 }
 
 function fmtPct(v) {
