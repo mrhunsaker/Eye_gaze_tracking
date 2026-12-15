@@ -1,0 +1,68 @@
+name: Build desktop artifacts
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-artifacts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  appimage:
+    name: Linux AppImage (x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Build AppImage
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            export EYEGAZE_VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          packaging/build_appimage.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EyeGazeStudy-Linux-AppImage
+          path: dist/*.AppImage
+          if-no-files-found: error
+      - name: Attach to release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+                 --title "Eye Gaze Study $GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/*.AppImage --repo "$GITHUB_REPOSITORY" --clobber
+
+  macos:
+    name: macOS app archive
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Build macOS .app zip
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            export EYEGAZE_VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          packaging/build_macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EyeGazeStudy-macOS
+          path: dist/*.zip
+          if-no-files-found: error
+      - name: Attach to release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+                 --title "Eye Gaze Study $GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
