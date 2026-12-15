@@ -4,6 +4,11 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 [![Runs on](https://img.shields.io/badge/runs%20on-laptop%20browser-8f6cff)](#quick-start)
 
+
+
+[![Example Data for Lower Right Field Blind Spot](images_readme/example_heatmap.gif)]
+
+
 A browser-based eye-gaze study tool for vision-screening research: it plays a video to a
 student while the laptop webcam records them, then — entirely afterward, not in real time —
 estimates where the student was looking, plots gaze over time, aggregates a cumulative heat
