@@ -1,8 +1,17 @@
 # Eye Gaze Study
 
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-4f8cff)](https://mrhunsaker.github.io/Eye_gaze_tracking/)
+[![Docs deploy](https://github.com/mrhunsaker/Eye_gaze_tracking/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/mrhunsaker/Eye_gaze_tracking/actions/workflows/deploy-pages.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 [![Runs on](https://img.shields.io/badge/runs%20on-laptop%20browser-8f6cff)](#quick-start)
+[![Privacy](https://img.shields.io/badge/privacy-runs%20100%25%20local-37c98b)](docs/privacy.html)
+[![Python](https://img.shields.io/badge/python-3.13%2B-3776ab?logo=python&logoColor=white)](pyproject.toml)
+[![uv](https://img.shields.io/badge/runs%20with-uv-de5a76?logo=uv)](https://docs.astral.sh/uv/)
+[![Tracking](https://img.shields.io/badge/tracking-MediaPipe%20Face%20Landmarker-0097a7)](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker)
+[![Accessible](https://img.shields.io/badge/accessible-maidr%20braille%20%2B%20sonification-8f6cff)](https://maidr.ai)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-ff6b6b)](CONTRIBUTING.md)
+[![Code of Conduct](https://img.shields.io/badge/code%20of%20conduct-Contributor%20Covenant-ffb547)](CODE_OF_CONDUCT.md)
+[![Security policy](https://img.shields.io/badge/security-SECURITY.md-blue)](SECURITY.md)
 
 A browser-based eye-gaze study tool for vision-screening research: it plays a video to a
 student while the laptop webcam records them, then — entirely afterward, not in real time —
@@ -22,6 +31,22 @@ of the stimulus screen plus an inset of eye- and nose-landmark dots, with no fac
 stronger cloud LLM can verify and correct the gaze track without ever seeing the student.
 Everything runs in the browser on ordinary laptops — no install, no build step, no server
 beyond a static file host.
+
+## Seeing a visual-field gap
+
+![Sped-up anonymized landmark-only animation with the cumulative gaze heatmap overlaid as it
+develops; the lower-right quadrant of the stimulus schematic never receives color, revealing
+a lower-right visual-field blind spot](docs/img/anonymized-heatmap-blind-spot.gif)
+
+**What the animation shows** (the `Export animation + heatmap` output, `<label>.anonymized-heatmap.webm`,
+converted to GIF): the white crosshair and trailing dots are the recorded gaze point on a blank
+schematic of the stimulus screen — dots only, no face image anywhere. The colored overlay is the
+cumulative gaze heatmap developing in step with the animation: color appears at a cell's first
+fixation and **never fades or vanishes**, however faint; brightness and redness are relative to
+the session's peak density. In this session the student never looked toward the **lower right**
+of the stimulus, so that quadrant stays colorless in every frame including the final full-session
+heatmap (identical to the analysis page's cumulative heat map) — a candidate lower-right
+visual-field blind spot, safe to share because the recording contains no face imagery.
 
 ## Features
 
@@ -61,7 +86,10 @@ beyond a static file host.
   it on the **anonymized landmark video** (no face imagery sent) or on the raw recording.
 - **Gaze analytics** — gaze-over-time plot with fixation detection, per-session stats,
   cumulative heat map across sessions, and a visual-field-gap report (screen regions
-  receiving <2% of gaze).
+  receiving <2% of gaze). Every cell with at least one fixation keeps its color however
+  faint — the <2% measure only scales intensity — so uncolored areas mean exactly
+  "never fixated," and color, once given, never fades or vanishes in the heatmap video,
+  the cumulative heat map, or the gaps plot.
 - **Stimulus fusion, two ways**
   - *Ground truth (recommended)* — stimuli built with the included
     [`stim-generate/`](stim-generate/) generator ship a JSON log of every object's exact
