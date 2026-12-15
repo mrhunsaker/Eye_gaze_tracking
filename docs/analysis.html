@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Analysis guide — Eye Gaze Study</title>
 <link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>if (window.mermaid) mermaid.initialize({ startOnLoad: true, theme: "base", themeVariables: { darkMode: true, background: "#181825", primaryColor: "#313244", primaryTextColor: "#cdd6f4", primaryBorderColor: "#89b4fa", secondaryColor: "#313244", secondaryTextColor: "#cdd6f4", secondaryBorderColor: "#b4befe", tertiaryColor: "#181825", tertiaryTextColor: "#cdd6f4", tertiaryBorderColor: "#45475a", mainBkg: "#313244", nodeBorder: "#89b4fa", lineColor: "#a6adc8", textColor: "#cdd6f4", edgeLabelBackground: "#181825", clusterBkg: "#11111b", clusterBorder: "#45475a", titleColor: "#cdd6f4" }, flowchart: { htmlLabels: true, curve: "basis" } });</script>
+<style>
+  pre.mermaid{background:transparent;text-align:center;font-size:.85rem;border:1px solid var(--border);border-radius:8px}
+  pre.mermaid svg{max-width:100%;height:auto}
+</style>
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>Two offline engines, plots, heat maps, and visual-field-gap reports</p></header>
@@ -21,6 +27,21 @@ Multiple sessions aggregate into the cumulative heat map. A standalone
 <code>.calibration.json</code> is used whenever the session JSON has no calibration, so
 later or offline analysis works from the saved artifacts alone. Sessions without a
 recording (JSON only) are ignored by the engines but keep the table informative.</p>
+</div>
+<div class="card">
+<h2>The two engines at a glance</h2>
+<pre class="mermaid" role="img" aria-label="Diagram: Analysis engines and outputs">
+---
+accTitle: Analysis engines and outputs
+accDescr: Flowchart of the two analysis engines. Both read the session folder. The landmark engine runs MediaPipe on every frame, maps the eye and head-pose features through the calibration, and interpolates detection dropouts up to half a second, producing precise per-frame gaze. The vision-LLM engine samples frames and classifies one of nine screen zones per frame, producing coarse but head-robust gaze without calibration. Both feed the same plots, heat map, fixation list, and gaze CSV export.
+---
+
+flowchart LR
+  IN[("session folder")] --> LM["Landmarks engine<br>MediaPipe per frame,<br>calibrated,<br>dropout-interpolated"]
+  IN --> VLM["Vision-LLM engine<br>9 screen zones,<br>no calibration needed"]
+  LM --> OUT["gaze.csv + fixations.csv<br>timeline plot, heat map,<br>gap report"]
+  VLM --> OUT
+</pre>
 </div>
 <div class="card">
 <h2>Engine: Landmarks (MediaPipe)</h2>

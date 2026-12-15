@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Home — Eye Gaze Study</title>
 <link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>if (window.mermaid) mermaid.initialize({ startOnLoad: true, theme: "base", themeVariables: { darkMode: true, background: "#181825", primaryColor: "#313244", primaryTextColor: "#cdd6f4", primaryBorderColor: "#89b4fa", secondaryColor: "#313244", secondaryTextColor: "#cdd6f4", secondaryBorderColor: "#b4befe", tertiaryColor: "#181825", tertiaryTextColor: "#cdd6f4", tertiaryBorderColor: "#45475a", mainBkg: "#313244", nodeBorder: "#89b4fa", lineColor: "#a6adc8", textColor: "#cdd6f4", edgeLabelBackground: "#181825", clusterBkg: "#11111b", clusterBorder: "#45475a", titleColor: "#cdd6f4" }, flowchart: { htmlLabels: true, curve: "basis" } });</script>
+<style>
+  pre.mermaid{background:transparent;text-align:center;font-size:.85rem;border:1px solid var(--border);border-radius:8px}
+  pre.mermaid svg{max-width:100%;height:auto}
+</style>
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>Documentation home — webcam gaze studies that never ask a student to hold still</p></header>
@@ -30,6 +36,26 @@ still, and never wait for real-time processing.</p>
 <tr><td>4 · Refine</td><td><code>app/refine.html</code></td><td>A vision LLM re-reads the webcam recording (pupils + nose/head orientation) to verify the landmark track and correct it where head movement disrupted it; original + refined tracks are merged into a consensus gaze file, plotted on video frame 1 to expose blind spots, and scored against the stim-generate circles. (Skip the face imagery entirely by running the anonymize step first and refining from that.)</td></tr>
 <tr><td>5 · Fuse</td><td><code>app/fusion.html</code></td><td><b>Ground truth (recommended):</b> gaze samples are bound directly to the stim-generate JSON's exact object positions (interpolated to each gaze sample's time) — deterministic, no API key. <b>Vision LLM (arbitrary videos):</b> the model labels objects and screen regions at sampled timestamps to score tracking, look latency, and re-selection of an object after a break.</td></tr>
 </table>
+</div>
+<div class="card">
+<h2>The pipeline as a diagram</h2>
+<pre class="mermaid" role="img" aria-label="Diagram: Five-stage pipeline">
+---
+accTitle: Five-stage pipeline
+accDescr: Flowchart of the five stages. Generate builds the stimulus video and its ground-truth JSON of object positions. Record saves the webcam video, the session JSON, and the calibration JSON into one folder on the laptop. Analyze turns the recording into gaze and fixation CSV files with plots and heat maps. Anonymize rebuilds the recording as a landmark-only video that is safe to upload, and its frame-by-frame LLM review refines the track. Refine runs the vision-LLM verification on the recording or the anonymized video and merges a consensus file. Fuse scores the gaze against the exact stimulus positions.
+---
+
+flowchart LR
+  GEN["0 · Generate<br>stimulus + ground truth"] --> REC["1 · Record<br>webm + session.json<br>+ calibration.json"]
+  REC --> F[("session folder")]
+  F --> ANA["2 · Analyze<br>gaze.csv + plots"]
+  ANA --> ANO["3 · Anonymize<br>landmark-only video<br>(no face image)"]
+  ANO --> REF["4 · Refine<br>consensus.gaze.csv"]
+  ANA --> REF
+  REF --> FUS["5 · Fuse<br>stimulus scores"]
+</pre>
+<p class="hint">The full version with every decision point lives on the
+<a href="design.html">design &amp; logic page</a>.</p>
 </div>
 <div class="card">
 <h2>Who it is for</h2>

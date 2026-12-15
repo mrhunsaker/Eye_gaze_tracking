@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Refinement guide — Eye Gaze Study</title>
 <link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>if (window.mermaid) mermaid.initialize({ startOnLoad: true, theme: "base", themeVariables: { darkMode: true, background: "#181825", primaryColor: "#313244", primaryTextColor: "#cdd6f4", primaryBorderColor: "#89b4fa", secondaryColor: "#313244", secondaryTextColor: "#cdd6f4", secondaryBorderColor: "#b4befe", tertiaryColor: "#181825", tertiaryTextColor: "#cdd6f4", tertiaryBorderColor: "#45475a", mainBkg: "#313244", nodeBorder: "#89b4fa", lineColor: "#a6adc8", textColor: "#cdd6f4", edgeLabelBackground: "#181825", clusterBkg: "#11111b", clusterBorder: "#45475a", titleColor: "#cdd6f4" }, flowchart: { htmlLabels: true, curve: "basis" } });</script>
+<style>
+  pre.mermaid{background:transparent;text-align:center;font-size:.85rem;border:1px solid var(--border);border-radius:8px}
+  pre.mermaid svg{max-width:100%;height:auto}
+</style>
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>LLM verification of the landmark track — consensus gaze, blind spots, circle comparison</p></header>
@@ -39,6 +45,25 @@ the anonymized videos), the
 <li><b>Session JSON</b> — supplies the recording↔video clock offset and the fullscreen letterbox geometry, so corrections happen in the same screen coordinates the LLM effectively sees.</li>
 <li><b>Original gaze CSV</b> — the landmark-engine export from the analysis page.</li>
 </ul>
+</div>
+<div class="card">
+<h2>Data flow at a glance</h2>
+<pre class="mermaid" role="img" aria-label="Diagram: Refine data flow">
+---
+accTitle: Refine data flow
+accDescr: Flowchart of the refinement pass. The session folder supplies the webcam recording, the session JSON, and the gaze CSV. Sampled frames are sent to the vision LLM, whose per-frame estimates are compared with the recorded landmark track inside the consensus engine: agreements confirm the track, disagreements become confidence-weighted correction anchors blended into a smooth correction field, and landmark dropouts near a usable estimate are re-filled. Outputs are the consensus CSV, the refine report, the blind-spot plot, and the circle comparison. A dashed path shows that the same pass can run on the anonymized landmark video instead of face frames.
+---
+
+flowchart LR
+  IN[("session folder<br>webm + session.json + gaze.csv")] --> FR["sampled frames<br>(default every 500 ms)"]
+  FR --> LLM["vision LLM<br>per-frame estimate"]
+  GZ["recorded landmark track"] --> CE
+  LLM --> CE["consensus engine:<br>anchors become a smooth<br>correction field + gap re-fill"]
+  CE --> O1["consensus.gaze.csv"]
+  CE --> O2["refine-report.json"]
+  CE --> O3["blind-spot plot +<br>circle comparison"]
+  AZ["anonymize step:<br>landmark-only video<br>instead of face frames"] -.->|"privacy path"| FR
+</pre>
 </div>
 <div class="card">
 <h2>How the consensus is built</h2>

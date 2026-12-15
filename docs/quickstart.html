@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quick start — Eye Gaze Study</title>
 <link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>if (window.mermaid) mermaid.initialize({ startOnLoad: true, theme: "base", themeVariables: { darkMode: true, background: "#181825", primaryColor: "#313244", primaryTextColor: "#cdd6f4", primaryBorderColor: "#89b4fa", secondaryColor: "#313244", secondaryTextColor: "#cdd6f4", secondaryBorderColor: "#b4befe", tertiaryColor: "#181825", tertiaryTextColor: "#cdd6f4", tertiaryBorderColor: "#45475a", mainBkg: "#313244", nodeBorder: "#89b4fa", lineColor: "#a6adc8", textColor: "#cdd6f4", edgeLabelBackground: "#181825", clusterBkg: "#11111b", clusterBorder: "#45475a", titleColor: "#cdd6f4" }, flowchart: { htmlLabels: true, curve: "basis" } });</script>
+<style>
+  pre.mermaid{background:transparent;text-align:center;font-size:.85rem;border:1px solid var(--border);border-radius:8px}
+  pre.mermaid svg{max-width:100%;height:auto}
+</style>
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>From clone to first session in about five minutes</p></header>
@@ -122,6 +128,23 @@ matching the video name except the extension): the <code>.mp4</code> for playbac
 fps, resolution, sample interval, circles, margins — can be overridden via optional
 <code>STIM_*</code> variables in <code>.env</code>; see <code>.env.template</code>. See also
 the <a href="fusion.html">fusion guide</a>.</p>
+</div>
+<div class="card">
+<h2>The workflow at a glance</h2>
+<pre class="mermaid" role="img" aria-label="Diagram: First-session workflow">
+---
+accTitle: First-session workflow
+accDescr: Flowchart of a first study session. Record a session in the browser, which saves the webcam video, the session JSON, and the calibration JSON into one folder on the laptop. Analyze that folder to produce the gaze CSV. Optionally build the anonymized landmark video — dots on a blank background, no face image — and refine the track with a vision LLM. Finally fuse the gaze with the stimulus ground truth to score tracking.
+---
+
+flowchart LR
+  REC["1 · Record<br>webm + session.json + calibration.json"] --> F[("session folder<br>~/Documents/eye-gaze-tracking/")]
+  F --> AN["2 · Analyze<br>gaze.csv"]
+  AN --> AZ["3 · Anonymize<br>landmark-only video<br>(recommended before any cloud LLM)"]
+  AZ --> RF["4 · Refine<br>consensus.gaze.csv"]
+  AN --> RF
+  RF --> FU["5 · Fuse<br>stimulus scores"]
+</pre>
 </div>
 <div class="card">
 <h2>Your first session</h2>

@@ -5,12 +5,39 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Data formats — Eye Gaze Study</title>
 <link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>if (window.mermaid) mermaid.initialize({ startOnLoad: true, theme: "base", themeVariables: { darkMode: true, background: "#181825", primaryColor: "#313244", primaryTextColor: "#cdd6f4", primaryBorderColor: "#89b4fa", secondaryColor: "#313244", secondaryTextColor: "#cdd6f4", secondaryBorderColor: "#b4befe", tertiaryColor: "#181825", tertiaryTextColor: "#cdd6f4", tertiaryBorderColor: "#45475a", mainBkg: "#313244", nodeBorder: "#89b4fa", lineColor: "#a6adc8", textColor: "#cdd6f4", edgeLabelBackground: "#181825", clusterBkg: "#11111b", clusterBorder: "#45475a", titleColor: "#cdd6f4" }, flowchart: { htmlLabels: true, curve: "basis" } });</script>
+<style>
+  pre.mermaid{background:transparent;text-align:center;font-size:.85rem;border:1px solid var(--border);border-radius:8px}
+  pre.mermaid svg{max-width:100%;height:auto}
+</style>
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>Every file the app reads and writes</p></header>
 <nav class="tabs"><a href="index.html">Home</a><a href="quickstart.html">Quick start</a><a href="stimulus.html">Stimulus</a><a href="recording.html">Recording</a><a href="analysis.html">Analysis</a><a href="anonymize.html">Anonymize</a><a href="refine.html">Refine</a><a href="fusion.html">Fusion</a><a href="methods.html">Methods</a><a href="design.html">Design</a><a href="data-formats.html" class=active>Data formats</a><a href="privacy.html">Privacy</a><a href="faq.html">FAQ</a><a href="windows-app.html">Windows app</a></nav>
 <main>
 
+<div class="card">
+<h2>Which page writes which file</h2>
+<pre class="mermaid" role="img" aria-label="Diagram: Artifacts by producing page">
+---
+accTitle: Artifacts by producing page
+accDescr: Flowchart of artifacts grouped by the page that writes them. The recorder writes the webcam webm, the session JSON, the calibration JSON, and the optional stimulus capture. The analyzer writes the gaze and fixations CSVs and the cumulative heat map PNG. The anonymize step writes the anonymized landmark video, the landmark JSON, the refined anonymized video, and the anonymize reports. The refine page writes the consensus CSV, the refine report, and the coverage PNG. Fusion writes the fusion report, the gaze-object binding CSV, and the stimulus timeline cache. Per-session artifacts all land in the session folder; cross-session and fusion exports without a single session go to an analysis folder.
+---
+
+flowchart LR
+  REC["Recorder"] --> A1["label.webm<br>label.session.json<br>label.calibration.json<br>label.stimulus.webm"]
+  ANA["Analyzer"] --> A2["label.gaze.csv<br>label.fixations.csv<br>cumulative-heatmap.png"]
+  ANO["Anonymize"] --> A3["label.anonymized.webm<br>label.landmarks.json<br>label.anonymized-refined.webm<br>anonymize reports"]
+  REF["Refine"] --> A4["consensus.gaze.csv<br>refine-report.json<br>gaze-coverage-frame1.png"]
+  FUS["Fusion"] --> A5["fusion-report.json<br>gaze-object-binding.csv<br>stimulus-timeline-cache.json"]
+  A1 --> SF[("session folder")]
+  A2 --> SF
+  A3 --> SF
+  A4 --> SF
+  A5 --> XF[("analysis_timestamp folder")]
+</pre>
+</div>
 <div class="card">
 <h2><code>&lt;label&gt;.session.json</code> (written by the recorder)</h2>
 <table>

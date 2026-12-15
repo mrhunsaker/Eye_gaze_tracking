@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Recording guide — Eye Gaze Study</title>
 <link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>if (window.mermaid) mermaid.initialize({ startOnLoad: true, theme: "base", themeVariables: { darkMode: true, background: "#181825", primaryColor: "#313244", primaryTextColor: "#cdd6f4", primaryBorderColor: "#89b4fa", secondaryColor: "#313244", secondaryTextColor: "#cdd6f4", secondaryBorderColor: "#b4befe", tertiaryColor: "#181825", tertiaryTextColor: "#cdd6f4", tertiaryBorderColor: "#45475a", mainBkg: "#313244", nodeBorder: "#89b4fa", lineColor: "#a6adc8", textColor: "#cdd6f4", edgeLabelBackground: "#181825", clusterBkg: "#11111b", clusterBorder: "#45475a", titleColor: "#cdd6f4" }, flowchart: { htmlLabels: true, curve: "basis" } });</script>
+<style>
+  pre.mermaid{background:transparent;text-align:center;font-size:.85rem;border:1px solid var(--border);border-radius:8px}
+  pre.mermaid svg{max-width:100%;height:auto}
+</style>
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>Synchronized webcam + stimulus capture, with no live trials</p></header>
@@ -78,6 +84,23 @@ set <code>EYEGAZE_DATA_DIR</code> in <code>.env</code> to move the base folder.<
 <tr><td><code>&lt;label&gt;.calibration.json</code></td><td>The fitted calibration as a standalone artifact (same points as the session JSON's <code>calibration</code> block). The analyze and anonymize pages load it directly, so later or offline analysis works from the folder alone — nothing depends on state left in the browser.</td></tr>
 <tr><td><code>&lt;label&gt;.stimulus.webm</code></td><td>Screen capture of the stimulus, if enabled.</td></tr>
 </table>
+</div>
+
+<div class="card">
+<h2>What one session writes, as a diagram</h2>
+<pre class="mermaid" role="img" aria-label="Diagram: What one recording session writes">
+---
+accTitle: What one recording session writes
+accDescr: Flowchart of the files a recording session writes into its UTC-timestamped folder under the eye-gaze-tracking data directory. The webcam recording and the session JSON with clock offsets and display geometry are always written. The calibration JSON with the fitted points is written when calibration ran. The stimulus screen capture is written only when screen capture was enabled. Every later page loads this folder and matches the files by these names.
+---
+
+flowchart LR
+  F[("session folder<br>label_UTC-timestamp")]
+  F --> W["label.webm<br>webcam recording (always)"]
+  F --> S["label.session.json<br>clock offsets + geometry (always)"]
+  F --> C["label.calibration.json<br>fitted points (when calibrated)"]
+  F --> T["label.stimulus.webm<br>screen capture (when enabled)"]
+</pre>
 </div>
 
 </main>

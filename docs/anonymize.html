@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anonymize guide — Eye Gaze Study</title>
 <link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>if (window.mermaid) mermaid.initialize({ startOnLoad: true, theme: "base", themeVariables: { darkMode: true, background: "#181825", primaryColor: "#313244", primaryTextColor: "#cdd6f4", primaryBorderColor: "#89b4fa", secondaryColor: "#313244", secondaryTextColor: "#cdd6f4", secondaryBorderColor: "#b4befe", tertiaryColor: "#181825", tertiaryTextColor: "#cdd6f4", tertiaryBorderColor: "#45475a", mainBkg: "#313244", nodeBorder: "#89b4fa", lineColor: "#a6adc8", textColor: "#cdd6f4", edgeLabelBackground: "#181825", clusterBkg: "#11111b", clusterBorder: "#45475a", titleColor: "#cdd6f4" }, flowchart: { htmlLabels: true, curve: "basis" } });</script>
+<style>
+  pre.mermaid{background:transparent;text-align:center;font-size:.85rem;border:1px solid var(--border);border-radius:8px}
+  pre.mermaid svg{max-width:100%;height:auto}
+</style>
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>A landmark-only video — the privacy step before any vision LLM sees the student</p></header>
@@ -61,6 +67,53 @@ audits — only the <code>.anonymized.webm</code> is meant for upload.</p>
 </div>
 
 <div class="card">
+<h2>The pipeline at a glance</h2>
+<pre class="mermaid" role="img" aria-label="Diagram: Anonymize pipeline">
+---
+accTitle: Anonymize pipeline
+accDescr: Flowchart of the anonymization stage. The session folder supplies the webcam recording, the session JSON, the calibration JSON, and the analysis gaze CSV. The build step scans every frame with MediaPipe or replots the saved gaze points, and redraws each frame from scratch as dots on a blank canvas. Two outputs are written to the session folder: the anonymized landmark video, which contains no face image and is the only artifact designed to be uploaded, and the per-frame landmark JSON, which stays on the laptop. The anonymized video is reviewed frame by frame by a vision LLM together with the recorded gaze values; the per-frame JSON replies are merged with the recorded points by the consensus engine into a consensus gaze CSV, a re-plotted refined anonymized video, and report files. The raw webcam recording never leaves the laptop at any point.
+---
+
+flowchart LR
+  subgraph F["Session folder (on this laptop)"]
+    WEBM["webcam .webm"]
+    SJ["session.json"]
+    CAL["calibration.json"]
+    GZ["gaze.csv"]
+  end
+  subgraph B["Build (browser, real time)"]
+    SCAN["MediaPipe scan of every frame<br>or replot of saved gaze points"]
+    DRAW["redraw each frame from scratch:<br>grid + gaze crosshair + eye-landmark inset"]
+    SCAN --> DRAW
+  end
+  subgraph O["Outputs (session folder)"]
+    AV["anonymized.webm<br>dots only, no face image"]
+    LJ["landmarks.json<br>per-frame landmarks (stays local)"]
+  end
+  subgraph R["Frame-by-frame LLM review"]
+    VLM["vision LLM<br>(Ollama qwen3-vl locally,<br>or a cloud provider)"]
+    PJ["per-frame JSON replies"]
+  end
+  subgraph C["Consensus (same engine as refine)"]
+    CS["consensus.gaze.csv"]
+    RV["anonymized-refined.webm<br>corrected track re-plotted"]
+    RR["refine + review reports"]
+  end
+  WEBM --> SCAN
+  GZ --> SCAN
+  CAL --> SCAN
+  SJ --> SCAN
+  DRAW --> AV
+  DRAW --> LJ
+  AV -->|"the only upload-safe artifact"| VLM
+  VLM --> PJ
+  PJ --> CS
+  GZ --> CS
+  CS --> RV
+  CS --> RR
+</pre>
+</div>
+<div class="card">
 <h2>Frame-by-frame LLM review</h2>
 <p>Step 3 on the page uploads the anonymized video to a vision LLM — one sampled frame per
 call, each frame accompanied in the prompt by the <b>recorded gaze values</b> for that
@@ -78,6 +131,23 @@ video contains dots, not a face.</li>
 <li><b>Test connection</b> and the <b>Diagnostic log</b> work exactly as on the refine
 page: the log records every call's duration, result, and the raw reply on failure.</li>
 </ul>
+<pre class="mermaid" role="img" aria-label="Diagram: Frame-by-frame LLM review sequence">
+---
+accTitle: Frame-by-frame LLM review sequence
+accDescr: Sequence diagram of the review loop. The browser seeks the anonymized video to each sampled time, sends that frame together with the recorded gaze values for the moment to the vision model, and the model replies with a JSON object containing a gaze position, a confidence, a track_ok verdict, and a short note. Failed frames are logged with their raw reply and skipped. After the last frame the browser merges all replies with the recorded points into the consensus file and renders the refined anonymized video.
+---
+
+sequenceDiagram
+  participant B as Browser (anonymize page)
+  participant V as Vision LLM
+  loop every sampled frame (default 500 ms)
+    B->>B: seek anonymized video to t
+    B->>V: anonymized frame + recorded gaze at t
+    V-->>B: JSON {gaze_x, gaze_y, confidence, track_ok, note}
+    B->>B: log result (raw reply kept on failure)
+  end
+  B->>B: build consensus + re-plot refined video
+</pre>
 </div>
 
 <div class="card">

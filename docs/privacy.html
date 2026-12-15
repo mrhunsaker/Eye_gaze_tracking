@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy & security — Eye Gaze Study</title>
 <link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>if (window.mermaid) mermaid.initialize({ startOnLoad: true, theme: "base", themeVariables: { darkMode: true, background: "#181825", primaryColor: "#313244", primaryTextColor: "#cdd6f4", primaryBorderColor: "#89b4fa", secondaryColor: "#313244", secondaryTextColor: "#cdd6f4", secondaryBorderColor: "#b4befe", tertiaryColor: "#181825", tertiaryTextColor: "#cdd6f4", tertiaryBorderColor: "#45475a", mainBkg: "#313244", nodeBorder: "#89b4fa", lineColor: "#a6adc8", textColor: "#cdd6f4", edgeLabelBackground: "#181825", clusterBkg: "#11111b", clusterBorder: "#45475a", titleColor: "#cdd6f4" }, flowchart: { htmlLabels: true, curve: "basis" } });</script>
+<style>
+  pre.mermaid{background:transparent;text-align:center;font-size:.85rem;border:1px solid var(--border);border-radius:8px}
+  pre.mermaid svg{max-width:100%;height:auto}
+</style>
 </head>
 <body>
 <header class="site"><h1>Eye Gaze Study</h1><p>What stays on the laptop, what leaves, and under whose control</p></header>
@@ -36,6 +42,31 @@ go only to your own Ollama server.
 The save endpoint in <code>serve.py</code> writes only to your chosen data folder
 (<code>~/Documents/eye-gaze-tracking/</code> by default, <code>EYEGAZE_DATA_DIR</code> to
 change it), accepts requests from the local machine only, and never uploads anything.</p>
+</div>
+<div class="card">
+<h2>What leaves the laptop, as a diagram</h2>
+<pre class="mermaid" role="img" aria-label="Diagram: What leaves the laptop in each feature">
+---
+accTitle: What leaves the laptop in each feature
+accDescr: Flowchart of data leaving the laptop. A large boundary marks everything that stays local: the webcam recording, the landmark analysis with its landmark JSON, the calibration file, the anonymized landmark video, the stimulus frames, and the local Ollama server. The anonymized landmark video is the only artifact designed to cross to a cloud vision LLM, and it contains dots on a blank background rather than a face image. A dashed arrow shows that running the refine pass or the vision-LLM analysis engine on raw webcam frames would send face imagery to the cloud — the path the anonymize step avoids. Fusion sends only stimulus frames. Choosing the local Ollama provider keeps even the anonymized frames on this laptop.
+---
+
+flowchart LR
+  subgraph LAP["This laptop — nothing here is uploaded"]
+    REC["webcam recording<br>+ landmark JSON"]
+    CAL["calibration.json"]
+    AV["anonymized.webm<br>dots only, no face image"]
+    STIM["stimulus frames"]
+    OL["local Ollama server<br>(qwen3-vl)"]
+  end
+  subgraph CLOUD["Cloud vision LLM (only when you run an LLM step)"]
+    VLM["provider"]
+  end
+  AV -->|"the upload-safe artifact"| VLM
+  AV -.->|"or review fully locally"| OL
+  STIM -->|"fusion only"| VLM
+  REC -.->|"avoid: sends face imagery<br>(refine pass / VLM engine)"| VLM
+</pre>
 </div>
 <div class="card">
 <h2>Consent and IRB guidance</h2>
