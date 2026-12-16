@@ -76,10 +76,11 @@ painted from its first fixation onward: <b>color appears once and never fades or
 vanishes</b>, however faint, so areas without color at the end were <b>never fixated</b> —
 exactly the property that makes the final frame usable for spotting visual-field gaps
 (see the lower-right blind-spot example in the <a href="analysis.html">analysis guide</a>).
-On the final frames, every contiguous run of colorless cells larger than three grid cells
-(in any combination, including diagonal) is outlined in bright magenta and labeled
-"blind spot," and the final outlined frame is held for several frames so the ending is
-easy to read.
+On the final frames, any three or more touching 12×8 screen regions that received no
+fixation (adjacent or diagonal; the same regions as the analysis gap grid) are lightly
+tinted with a transparent magenta, outlined in bright magenta, and labeled "blind spot,"
+and the final outlined frame is held for several frames so the ending is easy to read.
+The rule is deliberately conservative — smaller absences are not flagged.
 The landmark JSON is for local re-plotting and
 audits — only the <code>.anonymized.webm</code> is meant for upload.</p>
 <pre class="mermaid" role="img" aria-label="Diagram: Heatmap overlay frame normalization">
@@ -206,7 +207,7 @@ with the cumulative gaze heatmap of the <b>corrected</b> track developing in ste
 against the session-final peak so color appears at a cell's first fixation and never fades
 or vanishes; the final frame is the corrected track's full-session heatmap, and areas
 without color were never fixated by the corrected track. As with the build-stage heatmap
-export, contiguous colorless regions larger than three grid cells are outlined in magenta
+export, three or more touching never-fixated 12×8 regions are tinted, outlined in magenta,
 and labeled "blind spot" on the held final frames.</li>
 </ul>
 </div>

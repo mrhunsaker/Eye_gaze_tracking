@@ -49,8 +49,10 @@ the session's peak density. In this session the student never looked toward the 
 of the stimulus, so that quadrant stays colorless in every frame including the final full-session
 heatmap (identical to the analysis page's cumulative heat map) — a candidate lower-right
 visual-field blind spot, safe to share because the recording contains no face imagery. On
-the final frames, every contiguous colorless region larger than three grid cells is
-outlined in bright magenta and labeled "blind spot," so gaps are obvious at a glance.
+the final frames, any three or more touching 12×8 screen regions that received no fixation
+(the same regions as the analysis page's visual-field-gap grid) are lightly tinted and
+outlined in bright magenta and labeled "blind spot," so gaps are obvious at a glance while
+small one-region absences stay unflagged — a deliberately conservative measure.
 
 ## Features
 

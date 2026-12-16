@@ -13,10 +13,12 @@ Planned for v2026.12.16.
   **Export re-plotted animation + heatmap (WebM)**, producing
   `<label>.anonymized-refined-heatmap.webm`: the LLM-corrected re-plotted video with the
   cumulative heatmap of the corrected track developing in step (PR #39).
-- **Magenta blind-spot outlines** — on the final frames of both heatmap exports, every
-  contiguous never-fixated region larger than three grid cells (adjacent or diagonal) is
-  outlined in bright magenta and labeled "blind spot"; the outlined final frame is held
-  for several frames so the ending is easy to read (PR #39).
+- **Magenta blind-spot outlines** — on the final frames of both heatmap exports, any three
+  or more touching 12×8 screen regions that received no fixation (adjacent or diagonal;
+  the same regions as the analysis gap grid) are lightly tinted, outlined in bright
+  magenta, and labeled "blind spot"; the outlined final frame is held for several frames
+  so the ending is easy to read. Deliberately conservative: smaller absences are not
+  flagged (PR #39, refined in #42).
 - **Desktop artifacts** — CI builds a Linux AppImage and a macOS app archive on demand
   and for every `v*` tag, with artifacts attached to the release; see the README's
   "Downloads & packaging" section (PR #40).
