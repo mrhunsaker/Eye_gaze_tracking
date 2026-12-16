@@ -64,6 +64,37 @@ const Heatmap = {
     return max;
   },
 
+  blindSpotRegions(grid, minCells = 4) {
+    const { COLS, ROWS } = this;
+    const seen = new Uint8Array(COLS * ROWS);
+    const regions = [];
+    for (let start = 0; start < grid.length; start++) {
+      if (grid[start] > 0 || seen[start]) continue;
+      const cells = [];
+      const stack = [start];
+      seen[start] = 1;
+      while (stack.length) {
+        const cur = stack.pop();
+        cells.push(cur);
+        const cr = (cur / COLS) | 0, cc = cur % COLS;
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            if (!dr && !dc) continue;
+            const rr = cr + dr, cc2 = cc + dc;
+            if (rr < 0 || rr >= ROWS || cc2 < 0 || cc2 >= COLS) continue;
+            const j = rr * COLS + cc2;
+            if (!seen[j] && grid[j] <= 0) {
+              seen[j] = 1;
+              stack.push(j);
+            }
+          }
+        }
+      }
+      if (cells.length >= minCells) regions.push(cells);
+    }
+    return regions;
+  },
+
   summarize(total) {
     const { COLS, ROWS } = this;
     const blurred = this.blur(total, 2);
@@ -148,6 +179,42 @@ function paintHeatmap(ctx, grid, W, H, fixedMax) {
     }
   }
   return { max };
+}
+
+function drawBlindSpotOutlines(ctx, grid, W, H) {
+  const regions = Heatmap.blindSpotRegions(grid);
+  if (!regions.length) return 0;
+  const { COLS, ROWS } = Heatmap;
+  const mask = new Uint8Array(COLS * ROWS);
+  for (const cells of regions) for (const i of cells) mask[i] = 1;
+  const cellW = W / COLS, cellH = H / ROWS;
+  ctx.strokeStyle = "#ff2fd6";
+  ctx.lineWidth = Math.max(2, Math.round(W / 300));
+  ctx.lineJoin = "miter";
+  ctx.beginPath();
+  for (const cells of regions) {
+    for (const i of cells) {
+      const r = (i / COLS) | 0, c = i % COLS;
+      const x = c * cellW, y = r * cellH;
+      if (r === 0 || !mask[i - COLS]) { ctx.moveTo(x, y); ctx.lineTo(x + cellW, y); }
+      if (r === ROWS - 1 || !mask[i + COLS]) { ctx.moveTo(x, y + cellH); ctx.lineTo(x + cellW, y + cellH); }
+      if (c === 0 || !mask[i - 1]) { ctx.moveTo(x, y); ctx.lineTo(x, y + cellH); }
+      if (c === COLS - 1 || !mask[i + 1]) { ctx.moveTo(x + cellW, y); ctx.lineTo(x + cellW, y + cellH); }
+    }
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#ff2fd6";
+  ctx.font = "bold " + Math.max(11, Math.round(W * 0.024)) + "px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const cells of regions) {
+    let sr = 0, sc = 0;
+    for (const i of cells) { sr += (i / COLS) | 0; sc += i % COLS; }
+    ctx.fillText("blind spot", ((sc / cells.length) + 0.5) * cellW, ((sr / cells.length) + 0.5) * cellH);
+  }
+  ctx.textAlign = "start";
+  ctx.textBaseline = "alphabetic";
+  return regions.length;
 }
 
 function drawHeatmap(canvas, grids) {

@@ -179,7 +179,7 @@ Answer with ONLY a JSON object:
   async buildHeatmapAnimationFrames(opts) {
     const frames = opts.frames || [];
     if (!frames.length) throw new Error("no animation frames were captured — build the anonymized video first");
-    if (typeof Heatmap === "undefined" || typeof paintHeatmap !== "function") {
+    if (typeof Heatmap === "undefined" || typeof paintHeatmap !== "function" || typeof drawBlindSpotOutlines !== "function") {
       throw new Error("heatmap module (js/plots.js) is not loaded");
     }
     const pts = (opts.samples || [])
@@ -197,12 +197,12 @@ Answer with ONLY a JSON object:
     const grids = Heatmap.progressiveGrids(pts, times);
     const sessionMax = Heatmap.blurredMax(grids[grids.length - 1]);
     const out = [];
-    for (let k = 0; k < frames.length; k++) {
+    const compose = async (k, hold) => {
       const bmp = await createImageBitmap(frames[k]);
       ctx.drawImage(bmp, 0, 0, W, H);
       bmp.close();
       paintHeatmap(ctx, grids[k], W, H, sessionMax);
-      const isLast = k === frames.length - 1;
+      const isLast = hold || k === frames.length - 1;
       ctx.fillStyle = "rgba(255,255,255,0.8)";
       ctx.font = Math.max(11, Math.round(W * 0.022)) + "px sans-serif";
       ctx.fillText(isLast
@@ -213,10 +213,15 @@ Answer with ONLY a JSON object:
         W * 0.02, W * 0.032);
       ctx.fillStyle = "rgba(255,255,255,0.55)";
       ctx.font = Math.max(10, Math.round(W * 0.018)) + "px sans-serif";
-      ctx.fillText("no color = never fixated (blind spot)", W * 0.02, W * 0.058);
+      ctx.fillText(isLast
+        ? "no color = never fixated · magenta outline = blind spot"
+        : "no color = never fixated (blind spot)", W * 0.02, W * 0.058);
+      if (isLast) drawBlindSpotOutlines(ctx, grids[k], W, H);
       const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
       if (blob) out.push({ blob });
-    }
+    };
+    for (let k = 0; k < frames.length; k++) await compose(k, false);
+    for (let n = 0; n < 2; n++) await compose(frames.length - 1, true);
     return out;
   },
 
@@ -415,7 +420,7 @@ Answer with ONLY a JSON object:
       let fi = 0;
 
       let heatPts = null, heatGrid = null, heatPi = 0, heatMax = 0;
-      if (opts.heatmapSamples && typeof Heatmap !== "undefined" && typeof paintHeatmap === "function") {
+      if (opts.heatmapSamples && typeof Heatmap !== "undefined" && typeof paintHeatmap === "function" && typeof drawBlindSpotOutlines === "function") {
         heatPts = opts.heatmapSamples
           .filter((s) => s.face && Number.isFinite(s.x) && Number.isFinite(s.y))
           .sort((a, b) => a.t - b.t);
@@ -432,12 +437,48 @@ Answer with ONLY a JSON object:
 
       const result = await new Promise((resolve) => {
         let finished = false;
+        let finalDrawn = false;
+        let lastDraw = null;
+        const drawWithOverlay = (fr, near, tr, orig, ts, final) => {
+          this.drawAnonFrame(ctx, W, H, fr && fr.lm ? fr.lm : null, near, tr, ts, { orig });
+          if (!heatPts) return;
+          if (final) {
+            while (heatPi < heatPts.length) {
+              Heatmap.accumulate(heatGrid, [heatPts[heatPi]]);
+              heatPi++;
+            }
+          } else {
+            while (heatPi < heatPts.length && heatPts[heatPi].t <= ts) {
+              Heatmap.accumulate(heatGrid, [heatPts[heatPi]]);
+              heatPi++;
+            }
+          }
+          paintHeatmap(ctx, heatGrid, W, H, heatMax);
+          ctx.fillStyle = "rgba(255,255,255,0.8)";
+          ctx.font = Math.max(11, Math.round(W * 0.022)) + "px sans-serif";
+          ctx.fillText(final
+            ? "cumulative gaze heatmap — full session (corrected track)"
+            : "cumulative gaze heatmap (corrected track) — up to t=" + (ts / 1000).toFixed(1) + "s",
+            W * 0.02, W * 0.032);
+          ctx.fillStyle = "rgba(255,255,255,0.55)";
+          ctx.font = Math.max(10, Math.round(W * 0.018)) + "px sans-serif";
+          ctx.fillText(final
+            ? "no color = never fixated · magenta outline = blind spot"
+            : "no color = never fixated (blind spot)", W * 0.02, W * 0.058);
+          if (final) {
+            drawBlindSpotOutlines(ctx, heatGrid, W, H);
+            finalDrawn = true;
+          }
+        };
         const finish = async () => {
           if (finished) return;
           finished = true;
           clearInterval(watchdog);
           video.pause();
-          await new Promise((r) => setTimeout(r, 350));
+          if (heatPts && !finalDrawn && lastDraw) {
+            drawWithOverlay(lastDraw.fr, lastDraw.near, lastDraw.trail, lastDraw.orig, lastDraw.ts, true);
+          }
+          await new Promise((r) => setTimeout(r, heatPts ? 700 : 350));
           resolve(await stop());
         };
         const watchdog = setInterval(() => { if (video.ended) finish(); }, 1000);
@@ -467,30 +508,8 @@ Answer with ONLY a JSON object:
             trail.push(near);
             if (trail.length > 60) trail.shift();
           }
-          this.drawAnonFrame(ctx, W, H, fr && fr.lm ? fr.lm : null, near, trail, ts, { orig });
-          if (heatPts) {
-            if (final) {
-              while (heatPi < heatPts.length) {
-                Heatmap.accumulate(heatGrid, [heatPts[heatPi]]);
-                heatPi++;
-              }
-            } else {
-              while (heatPi < heatPts.length && heatPts[heatPi].t <= ts) {
-                Heatmap.accumulate(heatGrid, [heatPts[heatPi]]);
-                heatPi++;
-              }
-            }
-            paintHeatmap(ctx, heatGrid, W, H, heatMax);
-            ctx.fillStyle = "rgba(255,255,255,0.8)";
-            ctx.font = Math.max(11, Math.round(W * 0.022)) + "px sans-serif";
-            ctx.fillText(final
-              ? "cumulative gaze heatmap — full session (corrected track)"
-              : "cumulative gaze heatmap (corrected track) — up to t=" + (ts / 1000).toFixed(1) + "s",
-              W * 0.02, W * 0.032);
-            ctx.fillStyle = "rgba(255,255,255,0.55)";
-            ctx.font = Math.max(10, Math.round(W * 0.018)) + "px sans-serif";
-            ctx.fillText("no color = never fixated (blind spot)", W * 0.02, W * 0.058);
-          }
+          lastDraw = { fr, near, trail, orig, ts };
+          drawWithOverlay(fr, near, trail, orig, ts, final);
           if (opts.onProgress) opts.onProgress(ts, durMs);
           if (video.ended) { finish(); return; }
           if (useRVFC) video.requestVideoFrameCallback(step);

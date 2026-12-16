@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes to Eye Gaze Study are documented in this file. Versions carry the
+calendar date of the release (`vYYYY.MM.DD`).
+
+## Unreleased
+
+Planned for v2026.12.16.
+
+### Added
+
+- **Re-plotted animation + heatmap export** — the Anonymize page's last step gains
+  **Export re-plotted animation + heatmap (WebM)**, producing
+  `<label>.anonymized-refined-heatmap.webm`: the LLM-corrected re-plotted video with the
+  cumulative heatmap of the corrected track developing in step (PR #39).
+- **Magenta blind-spot outlines** — on the final frames of both heatmap exports, every
+  contiguous never-fixated region larger than three grid cells (adjacent or diagonal) is
+  outlined in bright magenta and labeled "blind spot"; the outlined final frame is held
+  for several frames so the ending is easy to read (PR #39).
+- **Desktop artifacts** — CI builds a Linux AppImage and a macOS app archive on demand
+  and for every `v*` tag, with artifacts attached to the release; see the README's
+  "Downloads & packaging" section (PR #40).
+
+## v2026.12.15 — 2026-12-15
+
+### Added
+
+- Favicon: an eye with a gaze crosshair in the app's theme colors, wired into every app
+  page (PR #33).
+- One consistent analytical framework across the cumulative heat map, the coverage
+  numbers, the visual-field-gap report, and the accessible (maidr) gaps grid — all
+  derived from the same blurred, session-peak-normalized field (PR #35).
+- Documentation: expanded README badge set, a "Seeing a visual-field gap" figure with a
+  full caption, heat-map color-rule and anonymization diagrams, and a packaging
+  discussion in the FAQ (PR #38).
+- Transient GitHub Pages deployment failures are retried automatically (PR #37).
+
+### Fixed
+
+- Heatmap videos normalized each frame by that frame's own maximum, so early-fixated
+  areas faded back through green and vanished near the end of long sessions. All frames
+  now share the session-final peak: once a cell has color it keeps it, however faint
+  (PR #34).
+- Color ⇔ fixation made exact everywhere: any cell with at least one gaze sample is
+  painted regardless of the 2% measure (which now only scales intensity), so
+  "no color = never fixated" is literally true in the heatmap video, the cumulative heat
+  map, and the gaps plot (PR #36).
