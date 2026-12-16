@@ -1,6 +1,8 @@
 const Heatmap = {
   COLS: 48,
   ROWS: 27,
+  BLOCK_COLS: 12,
+  BLOCK_ROWS: 8,
   COLOR_CUTOFF: 0.02,
 
   newGrid() {
@@ -64,33 +66,55 @@ const Heatmap = {
     return max;
   },
 
-  blindSpotRegions(grid, minCells = 4) {
-    const { COLS, ROWS } = this;
-    const seen = new Uint8Array(COLS * ROWS);
+  blockCounts(grid) {
+    const fw = this.COLS / this.BLOCK_COLS, fh = this.ROWS / this.BLOCK_ROWS;
+    const blocks = [];
+    for (let br = 0; br < this.BLOCK_ROWS; br++) {
+      const row = [];
+      for (let bc = 0; bc < this.BLOCK_COLS; bc++) {
+        let count = 0;
+        for (let r = Math.floor(br * fh); r < Math.floor((br + 1) * fh); r++) {
+          for (let c = Math.floor(bc * fw); c < Math.floor((bc + 1) * fw); c++) {
+            count += grid[r * this.COLS + c];
+          }
+        }
+        row.push(count);
+      }
+      blocks.push(row);
+    }
+    return blocks;
+  },
+
+  blindSpotRegions(grid, minBlocks = 3) {
+    const { BLOCK_COLS, BLOCK_ROWS } = this;
+    const blocks = this.blockCounts(grid);
+    const empty = (r, c) => blocks[r][c] <= 0;
+    const seen = new Uint8Array(BLOCK_COLS * BLOCK_ROWS);
     const regions = [];
-    for (let start = 0; start < grid.length; start++) {
-      if (grid[start] > 0 || seen[start]) continue;
+    for (let start = 0; start < seen.length; start++) {
+      const sr = (start / BLOCK_COLS) | 0, sc = start % BLOCK_COLS;
+      if (!empty(sr, sc) || seen[start]) continue;
       const cells = [];
       const stack = [start];
       seen[start] = 1;
       while (stack.length) {
         const cur = stack.pop();
         cells.push(cur);
-        const cr = (cur / COLS) | 0, cc = cur % COLS;
+        const cr = (cur / BLOCK_COLS) | 0, cc = cur % BLOCK_COLS;
         for (let dr = -1; dr <= 1; dr++) {
           for (let dc = -1; dc <= 1; dc++) {
             if (!dr && !dc) continue;
             const rr = cr + dr, cc2 = cc + dc;
-            if (rr < 0 || rr >= ROWS || cc2 < 0 || cc2 >= COLS) continue;
-            const j = rr * COLS + cc2;
-            if (!seen[j] && grid[j] <= 0) {
+            if (rr < 0 || rr >= BLOCK_ROWS || cc2 < 0 || cc2 >= BLOCK_COLS) continue;
+            const j = rr * BLOCK_COLS + cc2;
+            if (!seen[j] && empty(rr, cc2)) {
               seen[j] = 1;
               stack.push(j);
             }
           }
         }
       }
-      if (cells.length >= minCells) regions.push(cells);
+      if (cells.length >= minBlocks) regions.push(cells);
     }
     return regions;
   },
@@ -184,22 +208,29 @@ function paintHeatmap(ctx, grid, W, H, fixedMax) {
 function drawBlindSpotOutlines(ctx, grid, W, H) {
   const regions = Heatmap.blindSpotRegions(grid);
   if (!regions.length) return 0;
-  const { COLS, ROWS } = Heatmap;
-  const mask = new Uint8Array(COLS * ROWS);
+  const { BLOCK_COLS, BLOCK_ROWS } = Heatmap;
+  const mask = new Uint8Array(BLOCK_COLS * BLOCK_ROWS);
   for (const cells of regions) for (const i of cells) mask[i] = 1;
-  const cellW = W / COLS, cellH = H / ROWS;
+  const bw = W / BLOCK_COLS, bh = H / BLOCK_ROWS;
+  ctx.fillStyle = "rgba(255, 47, 214, 0.10)";
+  for (const cells of regions) {
+    for (const i of cells) {
+      const r = (i / BLOCK_COLS) | 0, c = i % BLOCK_COLS;
+      ctx.fillRect(c * bw, r * bh, bw, bh);
+    }
+  }
   ctx.strokeStyle = "#ff2fd6";
   ctx.lineWidth = Math.max(2, Math.round(W / 300));
   ctx.lineJoin = "miter";
   ctx.beginPath();
   for (const cells of regions) {
     for (const i of cells) {
-      const r = (i / COLS) | 0, c = i % COLS;
-      const x = c * cellW, y = r * cellH;
-      if (r === 0 || !mask[i - COLS]) { ctx.moveTo(x, y); ctx.lineTo(x + cellW, y); }
-      if (r === ROWS - 1 || !mask[i + COLS]) { ctx.moveTo(x, y + cellH); ctx.lineTo(x + cellW, y + cellH); }
-      if (c === 0 || !mask[i - 1]) { ctx.moveTo(x, y); ctx.lineTo(x, y + cellH); }
-      if (c === COLS - 1 || !mask[i + 1]) { ctx.moveTo(x + cellW, y); ctx.lineTo(x + cellW, y + cellH); }
+      const r = (i / BLOCK_COLS) | 0, c = i % BLOCK_COLS;
+      const x = c * bw, y = r * bh;
+      if (r === 0 || !mask[i - BLOCK_COLS]) { ctx.moveTo(x, y); ctx.lineTo(x + bw, y); }
+      if (r === BLOCK_ROWS - 1 || !mask[i + BLOCK_COLS]) { ctx.moveTo(x, y + bh); ctx.lineTo(x + bw, y + bh); }
+      if (c === 0 || !mask[i - 1]) { ctx.moveTo(x, y); ctx.lineTo(x, y + bh); }
+      if (c === BLOCK_COLS - 1 || !mask[i + 1]) { ctx.moveTo(x + bw, y); ctx.lineTo(x + bw, y + bh); }
     }
   }
   ctx.stroke();
@@ -209,8 +240,8 @@ function drawBlindSpotOutlines(ctx, grid, W, H) {
   ctx.textBaseline = "middle";
   for (const cells of regions) {
     let sr = 0, sc = 0;
-    for (const i of cells) { sr += (i / COLS) | 0; sc += i % COLS; }
-    ctx.fillText("blind spot", ((sc / cells.length) + 0.5) * cellW, ((sr / cells.length) + 0.5) * cellH);
+    for (const i of cells) { sr += (i / BLOCK_COLS) | 0; sc += i % BLOCK_COLS; }
+    ctx.fillText("blind spot", ((sc / cells.length) + 0.5) * bw, ((sr / cells.length) + 0.5) * bh);
   }
   ctx.textAlign = "start";
   ctx.textBaseline = "alphabetic";
