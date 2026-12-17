@@ -30,6 +30,12 @@ Planned for v2026.12.16.
   blind-spot mapping. The JSON records every flash event (cell, pixel x/y, color,
   onset/offset time) plus 0.25 s samples; configurable via the new `STIM_FMAP_*` variables
   in `.env.template`.
+- **Grid ground-truth JSONs in fusion and refine** — the fusion and refine pages now accept
+  every stim-generate JSON shape: grid-style exports (the tracking grid and the new field
+  map) are converted to the standard per-object circles form before scoring, and field-map
+  flashes are scored per flashed circle over its own onset→offset window
+  (`flash_001` … `flash_048`), so dark-gap gaze never dilutes the percentages. The tracking
+  JSON's `target_radius_px` is now auto-picked-up as the hit-test radius too.
 
 ## v2026.12.15 — 2026-12-15
 

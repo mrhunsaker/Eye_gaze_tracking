@@ -370,6 +370,7 @@ def main():
             "row": active["row"] if active else None,
             "x": active["x"] if active else None,
             "y": active["y"] if active else None,
+            "event": active["index"] if active else None,
             "color_index": active["color_index"] if active else None,
             "flashing": active is not None,
         })

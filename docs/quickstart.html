@@ -99,7 +99,9 @@ Precedence: real environment variables → <code>stim-generate/.env</code> (gene
 <pre><code>uv run serve.py              # app at http://127.0.0.1:8000
 uv run serve.py --open       # + open the browser
 uv run serve.py 7911         # custom port (or EYEGAZE_PORT in .env)
-uv run --with pygame python stim-generate/generate_stimulus.py</code></pre>
+uv run --with pygame python stim-generate/generate_stimulus.py
+uv run --with pygame generate_tracking_stimulus --color yellow
+uv run --with pygame field_map</code></pre>
 <p class="hint">The generator needs <code>ffmpeg</code> on <code>PATH</code>. In-app options
 (engine, sensitivity, calibration, screen capture, VLM interval/confidence, fusion radius
 and look-latency window) are per-page controls documented on each guide; defaults are in the
@@ -119,15 +121,21 @@ student.</p>
 <h2>Generate the stimulus (optional but recommended)</h2>
 <p><code>stim-generate/</code> builds a controlled 5-circle visual-field video together with
 a ground-truth JSON log of every circle's position at <b>0.25 s</b> bins — so fusion needs
-no API key and the screen never has to be recorded.</p>
-<pre><code>uv run --with pygame python stim-generate/generate_stimulus.py   # needs ffmpeg on PATH</code></pre>
+no API key and the screen never has to be recorded. Two simpler grid variants exist for
+students who need them: the <b>tracking-grid movie</b> (one bright target hopping on a 12×8
+grid) and the <b>field-map flash movie</b> (circles flash one at a time on the same grid,
+half the field, evenly spread for blind-spot mapping).</p>
+<pre><code>uv run --with pygame python stim-generate/generate_stimulus.py   # needs ffmpeg on PATH
+uv run --with pygame generate_tracking_stimulus --color yellow   # grid variant
+uv run --with pygame field_map                                   # field-map variant</code></pre>
 <p>Keep the two outputs together (both are written to
-<code>stim-generate/generated_movies/5circle/</code> with a UUIDv7 suffix, the JSON
+<code>stim-generate/generated_movies/</code> — <code>5circle/</code>, <code>stimtrack/</code>,
+or <code>fieldmap/</code> — with a UUIDv7 suffix, the JSON
 matching the video name except the extension): the <code>.mp4</code> for playback and the
 <code>.json</code> for fusion. Every setting — duration,
 fps, resolution, sample interval, circles, margins — can be overridden via optional
 <code>STIM_*</code> variables in <code>.env</code>; see <code>.env.template</code>. See also
-the <a href="fusion.html">fusion guide</a>.</p>
+the <a href="stimulus.html">stimulus guide</a> and the <a href="fusion.html">fusion guide</a>.</p>
 </div>
 <div class="card">
 <h2>The workflow at a glance</h2>

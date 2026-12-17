@@ -252,11 +252,11 @@ runs at `127.0.0.1`.
 
 ## Stimulus generation
 
-[`stim-generate/`](stim-generate/) contains two pygame + ffmpeg generators. Both check for
+[`stim-generate/`](stim-generate/) contains three pygame + ffmpeg generators. All check for
 **ffmpeg on your PATH first** — before loading anything else — and offer a one-keypress
 install (`winget`/`brew`/`apt`) if it is missing.
 
-Full details for both generators, including every option and the JSON formats, live in the
+Full details for all three generators, including every option and the JSON formats, live in the
 [stimulus generation docs](https://mrhunsaker.github.io/Eye_gaze_tracking/stimulus.html).
 
 ### 1 · Five-circle visual-field movie (`generate_stimulus.py`)
@@ -320,7 +320,10 @@ flashing for 1 s**, then the next circle signals. Generation stops after **half 
 the flashes, so the signals cover the screen evenly even though the individual dots are
 random. Same seed → same flashes and order, different seed → a different plan. The JSON
 records **every flash event** — grid cell, pixel x/y, color, onset and offset time — plus
-0.25 s samples; that is what fusion tracks. Outputs go to
+0.25 s samples; that is what fusion tracks. The fusion and refine pages accept it directly:
+each flashed circle is scored as its own object over its flash window, so the report gives
+gaze-on-flash per location — a flashed circle nobody looked at is a candidate blind spot.
+Outputs go to
 **`stim-generate/generated_movies/fieldmap/`** with the same **UUIDv7** naming:
 `field_map_<n>flashes_<duration>s_<uuid7>.mp4` and a matching `.json` (same name,
 different extension).
@@ -408,7 +411,7 @@ replies — falling back to the OpenAI-compatible endpoint. No API key unless yo
 | `OLLAMA_TIMEOUT` | `1800` | Seconds before a local frame request is aborted |
 | `OLLAMA_API_KEY` | — | Only if your Ollama server has API auth enabled |
 
-**Stimulus generation** (`STIM_*`, read by both generators in `stim-generate/`):
+**Stimulus generation** (`STIM_*`, read by all three generators in `stim-generate/`):
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -474,7 +477,7 @@ Full documentation publishes to GitHub Pages:
 | --- | --- |
 | [Home](https://mrhunsaker.github.io/Eye_gaze_tracking/) | Overview and quick links |
 | [Quick start](https://mrhunsaker.github.io/Eye_gaze_tracking/quickstart.html) | Setup, uv, first session in 5 minutes |
-| [Stimulus generation](https://mrhunsaker.github.io/Eye_gaze_tracking/stimulus.html) | Both generators: five-circle visual-field movie and tracking-grid movie |
+| [Stimulus generation](https://mrhunsaker.github.io/Eye_gaze_tracking/stimulus.html) | All three generators: five-circle visual-field movie, tracking-grid movie, field-map flash movie |
 | [Recording guide](https://mrhunsaker.github.io/Eye_gaze_tracking/recording.html) | Calibration, synchronized capture, screen capture |
 | [Analysis guide](https://mrhunsaker.github.io/Eye_gaze_tracking/analysis.html) | Both engines, sensitivity controls, heat maps, gap report |
 | [Anonymization guide](https://mrhunsaker.github.io/Eye_gaze_tracking/anonymize.html) | Landmark-only video, per-frame landmark JSON, frame-by-frame LLM review |

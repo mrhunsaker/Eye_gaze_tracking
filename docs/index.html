@@ -29,7 +29,7 @@ still, and never wait for real-time processing.</p>
 <h2>The pipeline</h2>
 <table>
 <tr><th>Stage</th><th>Where</th><th>What happens</th></tr>
-<tr><td>0 · Generate</td><td><code>stim-generate/</code></td><td>Optional but recommended: build the controlled 5-circle stimulus video and its ground-truth JSON log of every object's exact position at 0.25 s bins.</td></tr>
+<tr><td>0 · Generate</td><td><code>stim-generate/</code></td><td>Optional but recommended: build a controlled stimulus video — the 5-circle movie, the tracking-grid movie, or the field-map flash movie — with a ground-truth JSON log of exact positions/timepoints at 0.25 s bins.</td></tr>
 <tr><td>1 · Record</td><td><code>app/index.html</code></td><td>One click starts the webcam recording and the stimulus video together on a shared clock. Fullscreen playback. Optional 9-point calibration (also fullscreen). Screen capture is optional and not needed for ground-truth fusion.</td></tr>
 <tr><td>2 · Analyze</td><td><code>app/analyze.html</code></td><td>Offline gaze estimation from the recording: MediaPipe landmarks (calibrated, head-pose-aware, dropout-interpolated) or a vision-LLM attention-zone engine. Gaze-over-time plot, fixations, cumulative heat map, visual-field-gap report, CSV exports.</td></tr>
 <tr><td>3 · Anonymize</td><td><code>app/anonymize.html</code></td><td><b>Privacy step before any LLM sees the student.</b> Rebuilds the recording as a landmark-only video — a gaze crosshair on a blank schematic of the stimulus screen plus an inset of eye- and nose-landmark dots, no face image — and saves per-frame landmark JSON. That video can be uploaded to a stronger vision LLM (or reviewed frame by frame from the page, e.g. with a local Ollama <code>qwen3-vl</code> model); the LLM's per-frame JSON refines and re-plots the landmark track with the same consensus engine the refine page uses.</td></tr>
@@ -71,7 +71,7 @@ flowchart LR
 <h2>Start here</h2>
 <ol>
 <li><a href="quickstart.html">Quick start</a> — serve the app with <code>uv run serve.py</code> (isolated environment) or use GitHub Pages.</li>
-<li><a href="stimulus.html">Stimulus generation</a> — build the five-circle visual-field movie or the tracking-grid movie, each with its ground-truth JSON.</li>
+<li><a href="stimulus.html">Stimulus generation</a> — build the five-circle visual-field movie, the tracking-grid movie, or the field-map flash movie, each with its ground-truth JSON.</li>
 <li><a href="recording.html">Recording guide</a> — run your first session.</li>
 <li><a href="analysis.html">Analysis guide</a> — pick an engine, read the plots.</li>
 <li><a href="anonymize.html">Anonymization guide</a> — build the landmark-only video so a cloud vision LLM can refine the track without ever seeing the student's face.</li>
