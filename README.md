@@ -309,6 +309,35 @@ uv run --with pygame generate_tracking_stimulus --color blue --step-duration 0.5
 Fluid (interpolated) motion is deliberately not implemented yet; it can be added later as
 an opt-in flag without changing the JSON format.
 
+### 3 · Field-map movie (`field_map.py`)
+
+For blind-spot mapping: **96 medium-grey circles fill the same 12×8 grid**, but instead of
+one target moving, circles **flash one at a time in a seeded pseudorandom order** — a
+circle turns a bright (alternating) color on for **1 s**, the screen shows **nothing
+flashing for 1 s**, then the next circle signals. Generation stops after **half the field
+(48 of 96 cells) has flashed**, so most dots never flash; each of the **3×3 screen zones**
+(top-left, top-mid, top-right, … bottom-right) contributes its **proportional share** of
+the flashes, so the signals cover the screen evenly even though the individual dots are
+random. Same seed → same flashes and order, different seed → a different plan. The JSON
+records **every flash event** — grid cell, pixel x/y, color, onset and offset time — plus
+0.25 s samples; that is what fusion tracks. Outputs go to
+**`stim-generate/generated_movies/fieldmap/`** with the same **UUIDv7** naming:
+`field_map_<n>flashes_<duration>s_<uuid7>.mp4` and a matching `.json` (same name,
+different extension).
+
+```bash
+uv run --with pygame field_map                             # default: 48 flashes, 96 s
+uv run --with pygame field_map --fraction 0.25 --gap 0.5   # fewer, faster flashes
+```
+
+| Flag | .env fallback | Default | Meaning |
+| --- | --- | --- | --- |
+| `--flash-duration` | `STIM_FMAP_FLASH_S` | `1.0` | Seconds one circle stays bright |
+| `--gap` | `STIM_FMAP_GAP_S` | `1.0` | Seconds of nothing flashing between flashes |
+| `--fraction` | `STIM_FMAP_FRACTION` | `0.5` | Fraction of the 96 cells that flash (0–1) |
+| `--duration` | — | no cap | Cap the video at this many seconds; later flashes are dropped |
+| `--seed` | `STIM_FMAP_SEED` | `7` | Plan seed; same seed = same flashes and order, different seed = different plan |
+
 Because object positions are known exactly from the JSON, you never need to record the
 screen during a session: fusion binds gaze to the generator's coordinates, and the screen
 capture option can stay off.
@@ -405,6 +434,19 @@ replies — falling back to the OpenAI-compatible endpoint. No API key unless yo
 | `STIM_TRACK_RADIUS_PX` | `36` | Target circle radius in px |
 | `STIM_TRACK_SEED` | `7` | Path seed (same seed = same full-coverage lap) |
 | `STIM_TRACK_OUTPUT_PREFIX` | `tracking_grid` | Output file-name prefix (written to `stim-generate/generated_movies/stimtrack/` with a UUIDv7 suffix) |
+
+**Field-map stimulus** (`STIM_FMAP_*`, read by `stim-generate/field_map.py`; CLI flags `--flash-duration`, `--gap`, `--fraction`, `--duration`, `--seed` override these):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `STIM_FMAP_FLASH_S` | `1.0` | Seconds one circle stays bright |
+| `STIM_FMAP_GAP_S` | `1.0` | Seconds of nothing flashing after each flash (one event = flash + gap) |
+| `STIM_FMAP_FRACTION` | `0.5` | Fraction of the 96 grid cells that flash before the video ends |
+| `STIM_FMAP_BLINK_HZ` | `0` | Optional blinking inside the flash window (on/off at this many Hz); 0 = solidly bright |
+| `STIM_FMAP_COLORS` | `red,green,blue,orange,yellow` | Bright colors, alternating from flash to flash and cycling through the list |
+| `STIM_FMAP_RADIUS_PX` | `36` | Grid circle radius in px |
+| `STIM_FMAP_SEED` | `7` | Plan seed (same seed = same flashes and order) |
+| `STIM_FMAP_OUTPUT_PREFIX` | `field_map` | Output file-name prefix (written to `stim-generate/generated_movies/fieldmap/` with a UUIDv7 suffix) |
 **In-app options** (per page, saved with the session): engine choice and frame stride
 (sensitivity), dropout interpolation limit, calibration on/off, screen capture on/off,
 VLM frame interval and confidence threshold on the refine page, fusion radius override and
@@ -461,9 +503,10 @@ app/
   js/plots.js       Timeline plot, heat map + zone accumulation, gap analysis
   js/llm.js         Provider adapters (OpenRouter/OpenAI/Anthropic/Gemini/Ollama-local), prompts, ground-truth + LLM fusion scoring
   js/refine.js      Refinement prompt, consensus engine (correction field + gap fill), coverage plot
-stim-generate/      Stimulus generators: 5-circle visual-field video + tracking-grid video (0.25 s ground-truth JSONs); outputs land in stim-generate/generated_movies/{5circle,stimtrack}/ with UUIDv7 file names
+stim-generate/      Stimulus generators: 5-circle visual-field video + tracking-grid video + 12x8 field-map flash video (ground-truth JSONs); outputs land in stim-generate/generated_movies/{5circle,stimtrack,fieldmap}/ with UUIDv7 file names
 generate_stimulus.py            Entry-point shim: `uv run generate_stimulus` runs stim-generate/generate_stimulus.py
 generate_tracking_stimulus.py   Entry-point shim: `uv run generate_tracking_stimulus`
+field_map.py                    Entry-point shim: `uv run field_map`
 serve.py            Zero-dependency static server; run with `uv run serve.py`
 packaging/          Desktop builds: Windows exe (build_windows.bat, PyInstaller spec, icon), Linux AppImage (build_appimage.sh), macOS app (build_macos.sh)
 docs/               Documentation site (published to GitHub Pages)
