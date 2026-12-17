@@ -13,7 +13,7 @@
 
 <div class="card">
 <h2>Before you start: ffmpeg</h2>
-<p>Both generators encode with <b>ffmpeg</b>. The very first thing each generator does —
+<p>All three generators encode with <b>ffmpeg</b>. The very first thing each generator does —
 before loading anything else — is check for <code>ffmpeg</code> on your <code>PATH</code>.
 If it is missing you are offered a one-keypress install (<code>winget</code> on Windows,
 <code>brew</code> on macOS, <code>apt</code> on Linux) or given the commands to run yourself.
@@ -102,13 +102,63 @@ the JSON format.</p>
 </div>
 
 <div class="card">
+<h2>Section 3 — Field-map flash movie (field_map.py)</h2>
+<p>For <b>blind-spot mapping</b>: the <b>same 12×8 grid of 96 medium-grey circles</b> as the
+tracking grid, but instead of a moving target, circles <b>flash one at a time in a seeded
+pseudorandom order</b>. A circle turns a bright (alternating) color on for <b>1 s</b>, then
+the screen shows <b>nothing flashing for 1 s</b>, then the next circle signals. Generation
+stops after <b>half the field — 48 of the 96 cells — has flashed</b>, so most dots never
+flash; each of the <b>3×3 screen zones</b> (top-left, top-mid, top-right, … bottom-right)
+contributes its <b>proportional share</b> of the flashes, so the signals cover the screen
+evenly even though the individual flashed dots are random. Same seed → same flashes and
+order (sessions comparable); different seed → a different plan. The JSON records every
+flash event — grid cell, exact pixel x/y, color, onset and offset time — which is exactly
+what the fusion page scores gaze against.</p>
+<h3>Run it</h3>
+<pre><code>uv run --with pygame field_map                             # default: 48 flashes, 96 s
+uv run --with pygame python stim-generate/field_map.py     # run the file directly
+
+# fewer, faster flashes:
+uv run --with pygame field_map --fraction 0.25 --gap 0.5</code></pre>
+<h3>Options</h3>
+<table>
+<tr><th>CLI flag</th><th>.env fallback</th><th>Default</th><th>What it does</th></tr>
+<tr><td><code>--flash-duration</code></td><td><code>STIM_FMAP_FLASH_S</code></td><td>1.0</td><td>Seconds one circle stays bright.</td></tr>
+<tr><td><code>--gap</code></td><td><code>STIM_FMAP_GAP_S</code></td><td>1.0</td><td>Seconds of nothing flashing between flashes (one event = flash + gap).</td></tr>
+<tr><td><code>--fraction</code></td><td><code>STIM_FMAP_FRACTION</code></td><td>0.5</td><td>Fraction of the 96 cells that flash before the video ends (0–1).</td></tr>
+<tr><td><code>--duration</code></td><td>—</td><td>no cap</td><td>Cap the video at this many seconds; later flashes are dropped.</td></tr>
+<tr><td><code>--seed</code></td><td><code>STIM_FMAP_SEED</code></td><td>7</td><td>Plan seed; the same seed produces the identical flashes and order, a different seed a different plan.</td></tr>
+</table>
+<p>Shared settings (<code>STIM_WIDTH/HEIGHT/FPS</code>, <code>STIM_SAMPLE_INTERVAL_S</code>,
+<code>STIM_CRF/PRESET</code>) come from the same <code>.env</code> as the other generators.
+Field-map-specific extras in <code>.env.template</code>: <code>STIM_FMAP_BLINK_HZ</code>
+(optional blinking inside the flash window; 0 = solidly bright),
+<code>STIM_FMAP_COLORS</code> (the alternating bright-color list),
+<code>STIM_FMAP_RADIUS_PX</code> (grid circle size, default 36 px), and
+<code>STIM_FMAP_OUTPUT_PREFIX</code>.</p>
+<h3>Outputs</h3>
+<p>Written to <code>stim-generate/generated_movies/fieldmap/</code>, with the same UUIDv7
+naming as the other generators (JSON matches the video name except the extension):</p>
+<ul>
+<li><code>field_map_48flashes_96s_0198c7a2b7c07c60b1f2e3a4b5c6d7e8.mp4</code> — the field-map stimulus video.</li>
+<li><code>field_map_48flashes_96s_0198c7a2b7c07c60b1f2e3a4b5c6d7e8.json</code> — every flash
+event (<code>col</code>/<code>row</code>, <code>x</code>/<code>y</code>, <code>color_index</code>,
+<code>zone</code>, <code>onset_s</code>/<code>offset_s</code>) plus 0.25 s
+<code>samples[]</code>. Load it in the fusion page's ground-truth mode: each flashed circle
+is scored as its own object over its flash window, so the report shows gaze-on-flash per
+location — the raw material for blind-spot plotting.</li>
+</ul>
+</div>
+
+<div class="card">
 <h2>Which generator when?</h2>
 <table>
-<tr><th></th><th>Five-circle movie</th><th>Tracking grid</th></tr>
-<tr><td>Motion</td><td>Continuous fluid trajectories</td><td>One discrete jump per second</td></tr>
-<tr><td>Best for</td><td>Visual-field screening; perimeter/corner coverage; students comfortable with motion</td><td>Attention/tracking questions; students who lose track of fast motion</td></tr>
-<tr><td>Ground truth</td><td>All 5 circles at 0.25 s bins</td><td>The one colored target at 0.25 s bins</td></tr>
-<tr><td>Fusion scoring</td><td>Per-object tracking, re-appearance events</td><td>Did the student look at the target cell; follow latency between jumps</td></tr>
+<tr><th></th><th>Five-circle movie</th><th>Tracking grid</th><th>Field map</th></tr>
+<tr><td>Motion</td><td>Continuous fluid trajectories</td><td>One discrete jump per second</td><td>No motion — one circle at a time flashes on/off</td></tr>
+<tr><td>Best for</td><td>Visual-field screening; perimeter/corner coverage; students comfortable with motion</td><td>Attention/tracking questions; students who lose track of fast motion</td><td>Blind-spot mapping; gaze probing at fixed known locations; students who need the simplest possible task</td></tr>
+<tr><td>Coverage</td><td>Every 12×8 cell visited by ≥2 circles</td><td>Every cell visited exactly once per lap</td><td>Half the cells flash, spread evenly across all 9 screen zones</td></tr>
+<tr><td>Ground truth</td><td>All 5 circles at 0.25 s bins</td><td>The one colored target at 0.25 s bins</td><td>Every flash event (cell, x/y, color, onset/offset) + 0.25 s bins</td></tr>
+<tr><td>Fusion scoring</td><td>Per-object tracking, re-appearance events</td><td>Did the student look at the target cell; follow latency between jumps</td><td>Gaze on each flashed circle during its window, per screen zone</td></tr>
 </table>
 </div>
 

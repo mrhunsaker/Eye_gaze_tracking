@@ -294,9 +294,48 @@ Also return "scene": a one-sentence description.
 Answer with ONLY a JSON object: {"scene": "...", "objects": [{"name": "...", "bbox": [l, t, w, h], "moving": true}]}`,
 
   stimRadiusPx(json, fallbackPx = 22) {
-    const r = json && (json.circle_radius_px != null ? json.circle_radius_px : json.radius_px);
+    const r = json && (json.circle_radius_px != null ? json.circle_radius_px
+      : json.target_radius_px != null ? json.target_radius_px : json.radius_px);
     const n = Number(r);
     return Number.isFinite(n) && n > 0 ? n : fallbackPx;
+  },
+
+  // Accept every stim-generate JSON shape. Five-circle exports already carry
+  // samples[].circles maps; the grid generators (tracking, field-map) record
+  // col/row/x/y per bin instead — convert those into the same circles form so
+  // scoring works identically. Field-map exports also get a `visible` map
+  // (object name → [startMs, endMs]) because each flashed circle exists only
+  // during its own flash window, never between flashes.
+  normalizeStimJson(json) {
+    if (!json || !Array.isArray(json.samples) || !json.samples.length) return json;
+    if (json.samples[0].circles) return json;
+    const first = json.samples[0];
+    if (first.col == null || first.x == null) return json;
+    const events = Array.isArray(json.events) && json.events.length ? json.events : null;
+    const flashName = (i) => `flash_${String(i + 1).padStart(3, "0")}`;
+    const samples = json.samples.map((s) => {
+      const circles = {};
+      if (s.x != null && s.y != null) {
+        if (events && s.event != null) circles[flashName(s.event)] = { x: s.x, y: s.y };
+        else if (!events) circles.target = { x: s.x, y: s.y };
+      }
+      return { ...s, circles };
+    });
+    const visible = {};
+    if (events) {
+      for (const e of events) visible[flashName(e.index)] = [e.onset_s * 1000, e.offset_s * 1000];
+      // A very short flash can fall between sample bins; give every event at
+      // least one bin so its object exists for scoring.
+      const seen = new Set(samples.flatMap((s) => Object.keys(s.circles)));
+      for (const e of events) {
+        const name = flashName(e.index);
+        if (!seen.has(name)) {
+          samples.push({ time_s: e.onset_s, circles: { [name]: { x: e.x, y: e.y } } });
+        }
+      }
+      samples.sort((a, b) => a.time_s - b.time_s);
+    }
+    return { ...json, samples, ...(events ? { visible } : {}) };
   },
 
   stimPositionAt(json, name, tSec) {
@@ -332,7 +371,7 @@ Answer with ONLY a JSON object: {"scene": "...", "objects": [{"name": "...", "bb
     const radiusPx = opts.radiusPx || this.stimRadiusPx(json);
     const width = Number(json.width) || 1920;
     const height = Number(json.height) || 1080;
-    const names = Object.keys(json.samples[0].circles || {});
+    const names = [...new Set(json.samples.flatMap((s) => Object.keys(s.circles || {})))];
     if (!names.length) throw new Error("Stimulus JSON samples have no circles.");
     const first = json.samples[0];
     const last = json.samples[json.samples.length - 1];
@@ -346,6 +385,7 @@ Answer with ONLY a JSON object: {"scene": "...", "objects": [{"name": "...", "bb
 
     const stats = {};
     for (const n of names) stats[n] = { hits: 0, total: 0, firstHitMs: null };
+    const visible = json.visible || null;
     const assignments = [];
     for (const g of gaze) {
       const tSec = g.t / 1000;
@@ -353,14 +393,18 @@ Answer with ONLY a JSON object: {"scene": "...", "objects": [{"name": "...", "bb
       const gy = g.y * height;
       let best = null;
       const inside = [];
+      const considered = [];
       for (const name of names) {
+        const win = visible && visible[name];
+        if (win && (g.t < win[0] || g.t > win[1])) continue;
         const p = this.stimPositionAt(json, name, tSec);
         if (!p) continue;
+        considered.push(name);
         const distPx = Math.hypot(p.x - gx, p.y - gy);
         if (!best || distPx < best.distPx) best = { name, distPx };
         if (distPx <= radiusPx) inside.push(name);
       }
-      for (const n of names) {
+      for (const n of considered) {
         stats[n].total += 1;
         if (inside.indexOf(n) !== -1) {
           stats[n].hits += 1;

@@ -22,6 +22,20 @@ Planned for v2026.12.16.
 - **Desktop artifacts** — CI builds a Linux AppImage and a macOS app archive on demand
   and for every `v*` tag, with artifacts attached to the release; see the README's
   "Downloads & packaging" section (PR #40).
+- **Field-map stimulus generator** — new `stim-generate/field_map.py` (`uv run field_map`):
+  the same 12×8 grid of 96 medium-grey circles as the tracking stimulus, but circles flash
+  one at a time in a seeded pseudorandom order — a bright (alternating) color on for 1 s,
+  then 1 s of nothing flashing — stopping after half the field (48 cells) has flashed, with
+  each 3×3 screen zone contributing its proportional share so coverage is even for
+  blind-spot mapping. The JSON records every flash event (cell, pixel x/y, color,
+  onset/offset time) plus 0.25 s samples; configurable via the new `STIM_FMAP_*` variables
+  in `.env.template`.
+- **Grid ground-truth JSONs in fusion and refine** — the fusion and refine pages now accept
+  every stim-generate JSON shape: grid-style exports (the tracking grid and the new field
+  map) are converted to the standard per-object circles form before scoring, and field-map
+  flashes are scored per flashed circle over its own onset→offset window
+  (`flash_001` … `flash_048`), so dark-gap gaze never dilutes the percentages. The tracking
+  JSON's `target_radius_px` is now auto-picked-up as the hit-test radius too.
 
 ## v2026.12.15 — 2026-12-15
 

@@ -449,6 +449,35 @@ with retries, so a complete lap is guaranteed.</li>
 "full_coverage"</code>, so fusion can bind gaze to the hop locations without ever
 recording the screen.</li>
 </ul>
+<h3>Field-map generator: stratified pseudorandom flashing</h3>
+<p><code>stim-generate/field_map.py</code> keeps the same 96-circle 12 × 8 grid but replaces
+movement with <b>single-circle flashing</b>, designed for <b>blind-spot mapping</b> — probing
+whether gaze reaches fixed, exactly known locations:</p>
+<ul>
+<li><b>One flash at a time:</b> a circle turns a bright color on for
+<code>flash_duration_s</code> (1 s by default), then the screen shows nothing flashing for
+<code>gap_s</code> (1 s), then the next circle signals. Colors alternate from flash to
+flash, cycling through <code>STIM_FMAP_COLORS</code>. An optional
+<code>STIM_FMAP_BLINK_HZ</code> blinks the circle within its flash; the default (0) keeps it
+solidly bright, which is easiest to fixate.</li>
+<li><b>Stratified coverage, not full coverage:</b> only <code>flash_fraction</code> of the
+cells flash (half by default — 48 of 96), because for blind-spot mapping the screen must be
+<i>evenly probed</i>, not exhaustively visited. The grid is partitioned into 3 × 3 screen
+zones (top/middle/bottom × left/middle/right; column bands of 4 columns, row bands of
+3/3/2 rows), and each zone contributes a quota proportional to its area — with the default
+fraction that is 6 flashes per top/middle zone and 4 per bottom zone. Within a zone the
+flashed cells are random; a largest-remainder split keeps the total exact for any fraction.</li>
+<li><b>Seeds:</b> the same seed produces the identical flashes and order (sessions
+comparable); a different seed produces a different plan. The plan is deterministic —
+zone quotas, per-zone <code>random.sample</code>, then a seeded shuffle of the global
+flash order.</li>
+<li><b>JSON and fusion:</b> the JSON records every flash event (cell, pixel x/y, color,
+zone name, onset/offset time) plus 0.25 s samples; the fusion and refine pages convert it
+to the standard circles form, score each flashed circle as its own object over its
+onset→offset window, and report gaze-on-flash per location — the raw material for
+blind-spot plotting (a flashed circle that received no gaze during its window is a
+candidate blind spot).</li>
+</ul>
 </div>
 
 <div class="card">

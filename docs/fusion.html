@@ -13,19 +13,25 @@
 
 <div class="card">
 <h2>Ground truth — stim-generate JSON (recommended)</h2>
-<p>If the stimulus was built with <code>stim-generate/generate_stimulus.py</code>, its JSON
-export (<code>stim-generate/generated_movies/5circle/visual_field_5circles_60s_&lt;uuid7&gt;.json</code>;
-the JSON always matches the video name except the extension) contains every circle's exact
-pixel position every <b>0.25 s</b>, plus <code>circle_radius_px</code>. Fusion becomes
+<p>If the stimulus was built with any <code>stim-generate</code> generator —
+<code>generate_stimulus.py</code> (five-circle),
+<code>generate_tracking_stimulus.py</code> (tracking grid), or <code>field_map.py</code>
+(field map) — its JSON export
+(<code>stim-generate/generated_movies/5circle/</code>, <code>stimtrack/</code>, or
+<code>fieldmap/</code>; the JSON always matches the video name except the extension)
+contains exact object positions/timepoints, plus the circle radius. Fusion becomes
 deterministic:</p>
 <ul>
 <li>Load the <b>gaze CSV</b> and the <b>ground-truth JSON</b>, then click <b>Score with ground truth</b>.</li>
 <li>Object positions are <b>linearly interpolated to each gaze sample's time</b>, so moving objects are scored exactly — the scoring is independent of the JSON's bin size.</li>
-<li>A sample is “on object” when it falls within the true circle radius; you can override the radius in the page.</li>
+<li>A sample is “on object” when it falls within the true circle radius; you can override the radius in the page. Five-circle and tracking objects are scored over the whole video; each <b>field-map flash</b> is scored only over its own onset→offset window (<code>flash_001</code> … <code>flash_048</code>), so gaze during the dark gaps never dilutes the percentage.</li>
 <li>Outputs: % gaze on each object while visible, <b>tracked</b> flag (≥40%), time-to-first-look per object, and a <b>gaze → object binding CSV</b> (<code>tVideoMs, x, y, nearestObject, nearestDistPx, onObject</code>) that binds every gaze sample to the object positions.</li>
 <li>No API key, no cost, no screen capture — the screen never needs to be recorded because the object coordinates are already known.</li>
 </ul>
-<p class="hint">Re-appearance scoring does not apply here: stim-generate stimuli are continuously visible. Use the vision-LLM path for videos where objects disappear and return.</p>
+<p class="hint">Re-appearance scoring does not apply here. Five-circle and tracking
+stimuli keep their object continuously visible; field-map flashes are one at a time but
+each location flashes at most once per plan, so there is no return-to-the-same-object
+question. Use the vision-LLM path for videos where objects disappear and return.</p>
 </div>
 <div class="card">
 <h2>Vision-LLM path — arbitrary videos</h2>

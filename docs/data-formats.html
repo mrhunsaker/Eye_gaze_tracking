@@ -148,10 +148,13 @@ frames — the first 300 characters of the raw model reply. Include it when repo
 vision-model problems.</p>
 </div>
 <div class="card">
-<h2><code>stim-generate</code> ground-truth JSON (read by fusion)</h2>
-<p>Both generators write their JSON next to the video in
-<code>stim-generate/generated_movies/</code> (<code>5circle/</code> or <code>stimtrack/</code>);
-the JSON name always matches the video name except the extension.</p>
+<h2><code>stim-generate</code> ground-truth JSON (read by fusion and refine)</h2>
+<p>All three generators write their JSON next to the video in
+<code>stim-generate/generated_movies/</code> (<code>5circle/</code>, <code>stimtrack/</code>,
+or <code>fieldmap/</code>); the JSON name always matches the video name except the
+extension. The fusion and refine pages accept all three shapes: five-circle JSONs carry
+per-object <code>circles</code> maps directly, and the grid-style JSONs (tracking,
+field-map) are converted to the same form before scoring.</p>
 <h3>Five-circle generator (<code>generate_stimulus.py</code>)</h3>
 <table>
 <tr><th>Field</th><th>Meaning</th></tr>
@@ -168,7 +171,18 @@ the JSON name always matches the video name except the extension.</p>
 <tr><td><code>seed</code>, <code>path_mode</code></td><td>Path seed (same seed = same lap) and <code>"full_coverage"</code> — the target follows a Hamiltonian cycle, visiting every one of the 96 grid cells exactly once before repeating.</td></tr>
 <tr><td><code>grid_cols</code>, <code>grid_rows</code></td><td>Grid dimensions (12 × 8).</td></tr>
 <tr><td><code>target_color</code>, <code>target_radius_px</code>, <code>grid_circle_color</code></td><td>Bright target color, its radius in px, and the medium-grey RGB of the 96 static circles.</td></tr>
-<tr><td><code>samples[]</code></td><td><code>{time_s, frame, col, row, x, y}</code> — the target's grid cell and exact pixel position per bin. Only the target is recorded; the other 95 circles are static reference points.</td></tr>
+<tr><td><code>samples[]</code></td><td><code>{time_s, frame, col, row, x, y}</code> — the target's grid cell and exact pixel position per bin. Only the target is recorded; the other 95 circles are static reference points. On load it is scored as a single object named <code>target</code>.</td></tr>
+</table>
+<h3>Field-map generator (<code>field_map.py</code>)</h3>
+<table>
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td><code>video_file</code>, <code>width</code>, <code>height</code>, <code>fps</code>, <code>duration_s</code>, <code>sample_interval_s</code></td><td>As above.</td></tr>
+<tr><td><code>flash_duration_s</code>, <code>gap_s</code></td><td>Seconds one circle stays bright, and the seconds of nothing flashing after it (one event = flash + gap).</td></tr>
+<tr><td><code>flash_fraction</code>, <code>blink_hz</code></td><td>Fraction of the 96 cells that flashed (0.5 by default) and the optional in-flash blink rate (0 = solid).</td></tr>
+<tr><td><code>seed</code>, <code>grid_cols</code>, <code>grid_rows</code>, <code>zone_cols</code>, <code>zone_rows</code></td><td>Plan seed (same seed = same flashes and order), the 12 × 8 grid, and the 3 × 3 screen zones each zone's flash share is allocated over.</td></tr>
+<tr><td><code>flash_colors</code>, <code>circle_radius_px</code>, <code>grid_circle_color</code></td><td>The alternating bright-color list, the circle radius in px, and the medium-grey RGB of the static circles.</td></tr>
+<tr><td><code>events[]</code></td><td><code>{index, col, row, x, y, zone, color_index, onset_s, offset_s}</code> — every flashed circle: grid cell, exact pixel position, screen-zone name (<code>top_left</code> … <code>bottom_right</code>), color, and when it was lit. This is the blind-spot ground truth.</td></tr>
+<tr><td><code>samples[]</code></td><td><code>{time_s, frame, col, row, x, y, event, color_index, flashing}</code> — per bin: the flashing circle's cell and pixel position (all <code>null</code>, with <code>flashing: false</code>, during a gap). On load each flash is scored as its own object (<code>flash_001</code> … <code>flash_048</code>) over its onset→offset window, so the fusion report gives gaze-on-flash per location.</td></tr>
 </table>
 </div>
 <div class="card">

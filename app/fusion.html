@@ -164,16 +164,17 @@ $("stimJsonFile").addEventListener("change", async () => {
   const f = $("stimJsonFile").files[0];
   if (!f) return;
   try {
-    const parsed = JSON.parse(await f.text());
+    const parsed = L.normalizeStimJson(JSON.parse(await f.text()));
     if (!parsed || !Array.isArray(parsed.samples) || !parsed.samples.length || !parsed.samples[0].circles) {
-      throw new Error("no samples[].circles — is this a stim-generate export?");
+      throw new Error("no usable samples — is this a stim-generate export?");
     }
     stimJson = parsed;
     const autoR = L.stimRadiusPx(stimJson, null);
     if (autoR != null) $("truthRadius").value = autoR;
-    const names = Object.keys(stimJson.samples[0].circles).join(", ");
+    const allNames = [...new Set(stimJson.samples.flatMap((s) => Object.keys(s.circles || {})))];
+    const shown = allNames.length > 5 ? `${allNames.length} objects (${allNames.slice(0, 5).join(", ")}, …)` : allNames.join(", ");
     status($("truthStatus"),
-      `Ground-truth JSON loaded: ${stimJson.width}×${stimJson.height}, ${stimJson.samples.length} bins at ${stimJson.sample_interval_s}s (${names}).`,
+      `Ground-truth JSON loaded: ${stimJson.width}×${stimJson.height}, ${stimJson.samples.length} bins at ${stimJson.sample_interval_s}s (${shown}).`,
       "ok");
   } catch (e) {
     stimJson = null;
