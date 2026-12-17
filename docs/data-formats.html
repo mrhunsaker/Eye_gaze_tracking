@@ -67,9 +67,17 @@ anonymize step (<code>&lt;label&gt;.anonymized.webm</code>,
 <code>anonymize-llm-review.json</code>), and the refine
 (<code>consensus.gaze.csv</code>, <code>refine-report.json</code>,
 <code>gaze-coverage-frame1.png</code>) exports are saved into that same session folder.
+Inside the session folder, the original recording, <code>.session.json</code>,
+<code>.calibration.json</code>, and the data exports (<code>.csv</code>, <code>.json</code>,
+<code>.txt</code>) stay at the top level, exported stills go to an <code>images/</code>
+subfolder, and every video that is not the original recording (the stimulus copy and all
+anonymized/refined exports) goes to a <code>videos/</code> subfolder. The server also
+writes a <code>README.md</code> into each session folder listing every file it may hold,
+what the names mean, and how to interpret them.
 All analysis, anonymize, and refine pages accept the folder as input and match files by
-these saved names. Cross-session exports (the cumulative heat map) and fusion exports,
-which have no single
+these saved names, and the recorder page's folder buttons open the session, data, or
+stimulus-videos folder directly. Cross-session exports (the cumulative heat map across
+several sessions) and fusion exports, which have no single
 session, go to an <code>analysis_&lt;timestamp&gt;</code> folder in the same place. Without the
 local server (GitHub Pages) everything falls back to browser downloads.</p>
 </div>
@@ -149,10 +157,17 @@ vision-model problems.</p>
 </div>
 <div class="card">
 <h2><code>stim-generate</code> ground-truth JSON (read by fusion and refine)</h2>
-<p>All three generators write their JSON next to the video in
-<code>stim-generate/generated_movies/</code> (<code>5circle/</code>, <code>stimtrack/</code>,
-or <code>fieldmap/</code>); the JSON name always matches the video name except the
-extension. The fusion and refine pages accept all three shapes: five-circle JSONs carry
+<p>All three generators write their JSON next to the video in the stimulus folder
+(<code>EYEGAZE_STIM_DIR</code>, default
+<code>~/Documents/eye-gaze-tracking/stimulus-videos/</code>, in a <code>5circle/</code>,
+<code>stimtrack/</code>, or <code>fieldmap/</code> subfolder; the JSON name always matches
+the video name except the extension). Every generated filename carries its
+<code>seed&lt;n&gt;</code> marker — same seed, same video — so any stimulus can be
+regenerated exactly by re-running its generator with <code>--seed</code> (or the
+<code>STIM_*_SEED</code> <code>.env</code> key). The five-circle choreography is fully
+deterministic, so its files are marked <code>seed0</code>. The recorder page's
+<b>Open stimulus videos</b> button opens this folder. The fusion and refine pages accept
+all three shapes: five-circle JSONs carry
 per-object <code>circles</code> maps directly, and the grid-style JSONs (tracking,
 field-map) are converted to the same form before scoring.</p>
 <h3>Five-circle generator (<code>generate_stimulus.py</code>)</h3>

@@ -9,6 +9,32 @@ Planned for v2026.12.16.
 
 ### Added
 
+- **Session folder layout: images/, videos/, README** — every export of a session now
+  stays inside that session's folder: the original recording, `.session.json`,
+  `.calibration.json`, and the data exports (csv/json/txt) at the top level, exported
+  stills in a new `images/` subfolder, and every video that is not the original recording
+  (the `.stimulus.webm` copy and all anonymized/refined exports) in a new `videos/`
+  subfolder. `serve.py` routes the saves and writes a `README.md` into each session
+  folder listing every file it may hold, what the naming means, and how to interpret
+  each format. The analyze page's cumulative heat map now saves into the session folder
+  too when a single session is loaded (multi-session runs keep the
+  `analysis_<timestamp>` folder).
+- **Folder buttons on the recorder page** — **Open session folder** (after a save),
+  **Open data folder**, and **Open stimulus videos** open the corresponding location
+  through the local server's new `/open-folder` endpoint. The stimulus-videos folder is
+  `EYEGAZE_STIM_DIR` in `.env` (default
+  `~/Documents/eye-gaze-tracking/stimulus-videos`); all other buttons open the
+  `EYEGAZE_DATA_DIR` location. Requires running through `serve.py` (or the desktop
+  builds); on GitHub Pages a note explains the buttons are unavailable.
+- **Seeded stimulus filenames** — every stim-generate output now carries its seed in the
+  name (`tracking_grid_yellow_60s_seed7_<uuid7>.mp4`,
+  `field_map_48flashes_59.75s_seed7_<uuid7>.mp4`), so a video can always be reproduced
+  by re-running its generator with the same `--seed`/`STIM_*_SEED` value; the
+  fully-deterministic five-circle generator marks its files `seed0`. The generators also
+  write into the new `EYEGAZE_STIM_DIR` folder (default
+  `~/Documents/eye-gaze-tracking/stimulus-videos/`, subfolders `5circle/`, `stimtrack/`,
+  `fieldmap/`) instead of `stim-generate/generated_movies/`, so the recorder page's
+  **Open stimulus videos** button always opens the folder that holds them.
 - **Re-plotted animation + heatmap export** — the Anonymize page's last step gains
   **Export re-plotted animation + heatmap (WebM)**, producing
   `<label>.anonymized-refined-heatmap.webm`: the LLM-corrected re-plotted video with the

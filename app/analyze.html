@@ -619,7 +619,9 @@ function renderHeatmap() {
 }
 
 $("exportHeatBtn").addEventListener("click", () => {
-  $("heatmap").toBlob((b) => Sessions.save("cumulative-heatmap.png", b, null,
+  const dirs = [...new Set(sessions.map((s) => s.sessionDir).filter(Boolean))];
+  const sharedDir = dirs.length === 1 ? dirs[0] : null;
+  $("heatmap").toBlob((b) => Sessions.save("cumulative-heatmap.png", b, sharedDir,
     (msg) => { $("gapNarrative").textContent = msg + "\n\n" + $("gapNarrative").textContent; }));
 });
 </script>

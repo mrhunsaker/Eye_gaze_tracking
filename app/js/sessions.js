@@ -111,5 +111,23 @@ window.Sessions = (function () {
     return { saved: false };
   }
 
-  return { stamp, sanitize, config, analysisFolder, save, toast };
+  async function openFolder(which, sessionDir) {
+    if (!which) which = "data";
+    try {
+      const params = new URLSearchParams({ which });
+      if (which === "session" && sessionDir) params.set("session", sanitize(sessionDir));
+      const res = await fetch("/open-folder?" + params.toString(), { cache: "no-store" });
+      const j = await res.json().catch(() => null);
+      if (res.ok && j && j.ok) {
+        toast("Opened " + j.opened);
+        return { opened: true, path: j.opened };
+      }
+      toast((j && j.error) ? j.error : "Could not open the folder (local server unavailable)", "err");
+    } catch (e) {
+      toast("Opening folders needs the local server (uv run serve.py) — unavailable on this page", "err");
+    }
+    return { opened: false };
+  }
+
+  return { stamp, sanitize, config, analysisFolder, save, openFolder, toast };
 })();

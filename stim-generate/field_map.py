@@ -119,6 +119,10 @@ COLOR_NAMES = [c.strip() for c in _cfg("STIM_FMAP_COLORS", "red,green,blue,orang
 RADIUS_PX = _cfg("STIM_FMAP_RADIUS_PX", 36, int)
 SEED = _cfg("STIM_FMAP_SEED", 7, int)
 OUT_PREFIX = _cfg("STIM_FMAP_OUTPUT_PREFIX", "field_map")
+STIM_OUT_DIR = Path(_cfg(
+    "EYEGAZE_STIM_DIR",
+    str(Path.home() / "Documents" / "eye-gaze-tracking" / "stimulus-videos"),
+)).expanduser()
 CRF = _cfg("STIM_CRF", 18, int)
 FFMPEG_PRESET = _cfg("STIM_PRESET", "medium")
 
@@ -329,11 +333,11 @@ def main():
 
     total_frames = int(FPS * duration_s)
 
-    out_dir = SCRIPT_DIR / "generated_movies" / "fieldmap"
+    out_dir = STIM_OUT_DIR / "fieldmap"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_uid = _uuid7_hex()
-    out_mp4 = str(out_dir / f"{OUT_PREFIX}_{len(plan)}flashes_{duration_s:g}s_{out_uid}.mp4")
-    out_json = str(out_dir / f"{OUT_PREFIX}_{len(plan)}flashes_{duration_s:g}s_{out_uid}.json")
+    out_mp4 = str(out_dir / f"{OUT_PREFIX}_{len(plan)}flashes_{duration_s:g}s_seed{seed}_{out_uid}.mp4")
+    out_json = str(out_dir / f"{OUT_PREFIX}_{len(plan)}flashes_{duration_s:g}s_seed{seed}_{out_uid}.json")
 
     surface = pygame.Surface((WIDTH, HEIGHT))
 
