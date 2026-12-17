@@ -177,7 +177,7 @@ field-map) are converted to the same form before scoring.</p>
 <table>
 <tr><th>Field</th><th>Meaning</th></tr>
 <tr><td><code>video_file</code>, <code>width</code>, <code>height</code>, <code>fps</code>, <code>duration_s</code>, <code>sample_interval_s</code></td><td>As above.</td></tr>
-<tr><td><code>flash_duration_s</code>, <code>gap_s</code></td><td>Seconds one circle stays bright, and the seconds of nothing flashing after it (one event = flash + gap).</td></tr>
+<tr><td><code>flash_duration_s</code>, <code>gap_s</code>, <code>gap_fitted_to_duration</code></td><td>Seconds one circle stays bright, the seconds of nothing flashing after it, and whether that gap was derived automatically so the plan fits the duration target (true by default; 0.25 s at the defaults, giving a 60 s video).</td></tr>
 <tr><td><code>flash_fraction</code>, <code>blink_hz</code></td><td>Fraction of the 96 cells that flashed (0.5 by default) and the optional in-flash blink rate (0 = solid).</td></tr>
 <tr><td><code>seed</code>, <code>grid_cols</code>, <code>grid_rows</code>, <code>zone_cols</code>, <code>zone_rows</code></td><td>Plan seed (same seed = same flashes and order), the 12 × 8 grid, and the 3 × 3 screen zones each zone's flash share is allocated over.</td></tr>
 <tr><td><code>flash_colors</code>, <code>circle_radius_px</code>, <code>grid_circle_color</code></td><td>The alternating bright-color list, the circle radius in px, and the medium-grey RGB of the static circles.</td></tr>

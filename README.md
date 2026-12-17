@@ -314,7 +314,10 @@ an opt-in flag without changing the JSON format.
 For blind-spot mapping: **96 medium-grey circles fill the same 12×8 grid**, but instead of
 one target moving, circles **flash one at a time in a seeded pseudorandom order** — a
 circle turns a bright (alternating) color on for **1 s**, the screen shows **nothing
-flashing for 1 s**, then the next circle signals. Generation stops after **half the field
+flashing for a dark gap**, then the next circle signals. **The gap is derived so the whole
+plan fits the 60 s target** (`STIM_DURATION_S`): at the defaults that is 48 flashes of 1 s
+each with a 0.25 s dark gap — **full 50% coverage completes in 60 s**, the same default
+length as the other stimulus options. Generation stops after **half the field
 (48 of 96 cells) has flashed**, so most dots never flash; each of the **3×3 screen zones**
 (top-left, top-mid, top-right, … bottom-right) contributes its **proportional share** of
 the flashes, so the signals cover the screen evenly even though the individual dots are
@@ -329,16 +332,17 @@ Outputs go to
 different extension).
 
 ```bash
-uv run --with pygame field_map                             # default: 48 flashes, 96 s
-uv run --with pygame field_map --fraction 0.25 --gap 0.5   # fewer, faster flashes
+uv run --with pygame field_map                             # 48 flashes in 60 s
+uv run --with pygame python stim-generate/field_map.py     # run the file directly
+uv run --with pygame field_map --fraction 0.25 --gap 0.5   # fixed gap, fewer flashes
 ```
 
 | Flag | .env fallback | Default | Meaning |
 | --- | --- | --- | --- |
 | `--flash-duration` | `STIM_FMAP_FLASH_S` | `1.0` | Seconds one circle stays bright |
-| `--gap` | `STIM_FMAP_GAP_S` | `1.0` | Seconds of nothing flashing between flashes |
+| `--gap` | `STIM_FMAP_GAP_S` | derived | Seconds of nothing flashing between flashes; without it the gap is derived so the plan fits the duration target |
 | `--fraction` | `STIM_FMAP_FRACTION` | `0.5` | Fraction of the 96 cells that flash (0–1) |
-| `--duration` | — | no cap | Cap the video at this many seconds; later flashes are dropped |
+| `--duration` | `STIM_DURATION_S` | `60` | Target length: with the derived gap the plan is fitted into it; with a fixed gap, later flashes are dropped |
 | `--seed` | `STIM_FMAP_SEED` | `7` | Plan seed; same seed = same flashes and order, different seed = different plan |
 
 Because object positions are known exactly from the JSON, you never need to record the
@@ -443,7 +447,7 @@ replies — falling back to the OpenAI-compatible endpoint. No API key unless yo
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `STIM_FMAP_FLASH_S` | `1.0` | Seconds one circle stays bright |
-| `STIM_FMAP_GAP_S` | `1.0` | Seconds of nothing flashing after each flash (one event = flash + gap) |
+| `STIM_FMAP_GAP_S` | derived | Seconds of nothing flashing after each flash; left unset, it is derived so the whole plan fits `STIM_DURATION_S` (0.25 s at the defaults) |
 | `STIM_FMAP_FRACTION` | `0.5` | Fraction of the 96 grid cells that flash before the video ends |
 | `STIM_FMAP_BLINK_HZ` | `0` | Optional blinking inside the flash window (on/off at this many Hz); 0 = solidly bright |
 | `STIM_FMAP_COLORS` | `red,green,blue,orange,yellow` | Bright colors, alternating from flash to flash and cycling through the list |

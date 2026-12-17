@@ -456,8 +456,12 @@ whether gaze reaches fixed, exactly known locations:</p>
 <ul>
 <li><b>One flash at a time:</b> a circle turns a bright color on for
 <code>flash_duration_s</code> (1 s by default), then the screen shows nothing flashing for
-<code>gap_s</code> (1 s), then the next circle signals. Colors alternate from flash to
-flash, cycling through <code>STIM_FMAP_COLORS</code>. An optional
+a dark gap, then the next circle signals. <b>The gap is derived so the whole plan fits
+<code>STIM_DURATION_S</code></b> (60 s by default): with 48 flashes of 1 s each the gap is
+0.25 s, so full 50% coverage completes in 60 s — the same default length as the other
+stimulus options. Setting <code>STIM_FMAP_GAP_S</code> (or <code>--gap</code>) fixes the
+gap instead and lets the video run as long as the flashes take. Colors alternate from flash
+to flash, cycling through <code>STIM_FMAP_COLORS</code>. An optional
 <code>STIM_FMAP_BLINK_HZ</code> blinks the circle within its flash; the default (0) keeps it
 solidly bright, which is easiest to fixate.</li>
 <li><b>Stratified coverage, not full coverage:</b> only <code>flash_fraction</code> of the

@@ -82,6 +82,13 @@ def _cfg(key, default, cast=str):
         raise SystemExit(f"Invalid value for {key}: {raw!r} (expected {cast.__name__})")
 
 
+def _has_cfg(key) -> bool:
+    raw = os.environ.get(key)
+    if raw is None or raw == "":
+        return bool(_DOTENV.get(key, ""))
+    return True
+
+
 # --- Field-map configuration (CLI flags override .env / environment) ---
 WIDTH = _cfg("STIM_WIDTH", 1920, int)
 HEIGHT = _cfg("STIM_HEIGHT", 1080, int)
@@ -89,9 +96,13 @@ FPS = _cfg("STIM_FPS", 60, int)
 SAMPLE_INTERVAL_S = _cfg("STIM_SAMPLE_INTERVAL_S", 0.25, float)
 
 # Seconds one circle stays bright, then seconds of nothing flashing before
-# the next circle signals. One flash event = FLASH_S + GAP_S.
+# the next circle signals. One flash event = FLASH_S + GAP_S. By default the
+# gap is derived automatically so the whole plan fits inside
+# STIM_DURATION_S (60 s at defaults); setting STIM_FMAP_GAP_S fixes it instead.
 FLASH_S = _cfg("STIM_FMAP_FLASH_S", 1.0, float)
-GAP_S = _cfg("STIM_FMAP_GAP_S", 1.0, float)
+GAP_S = _cfg("STIM_FMAP_GAP_S", 0.25, float)
+GAP_S_EXPLICIT = _has_cfg("STIM_FMAP_GAP_S")
+TARGET_DURATION_S = _cfg("STIM_DURATION_S", 60.0, float)
 
 # Fraction of the 96 grid cells that flash before the video ends. Only half
 # the field signals by default; zone quotas keep the flashing spread evenly
@@ -247,20 +258,24 @@ def parse_args() -> argparse.Namespace:
         description="Generate the 12x8 field-map stimulus video: 96 static "
                     "medium-grey circles; one at a time, in pseudorandom order, "
                     "a circle flashes a bright (alternating) color for "
-                    "STIM_FMAP_FLASH_S seconds, followed by STIM_FMAP_GAP_S "
-                    "seconds of nothing flashing. Stops after STIM_FMAP_FRACTION "
+                    "STIM_FMAP_FLASH_S seconds, followed by a dark gap sized so "
+                    "the whole plan finishes within STIM_DURATION_S (60 s by "
+                    "default). Stops after STIM_FMAP_FRACTION "
                     "of the cells have flashed, with each 3x3 screen zone "
                     "contributing its proportional share so coverage is even."
     )
     parser.add_argument("--flash-duration", type=float, default=None, metavar="SECONDS",
                         help="Seconds one circle stays bright (default: STIM_FMAP_FLASH_S or 1.0)")
     parser.add_argument("--gap", type=float, default=None, metavar="SECONDS",
-                        help="Seconds of nothing flashing between flashes (default: STIM_FMAP_GAP_S or 1.0)")
+                        help="Fixed seconds of nothing flashing between flashes; without this, "
+                             "the gap is derived so the plan fits the 60 s target "
+                             "(default: derived, or STIM_FMAP_GAP_S when set)")
     parser.add_argument("--fraction", type=float, default=None,
                         help="Fraction of grid cells that flash, 0-1 (default: STIM_FMAP_FRACTION or 0.5)")
     parser.add_argument("--duration", type=float, default=None, metavar="SECONDS",
-                        help="Cap the video at this many seconds; later flashes are dropped "
-                             "(default: no cap — exactly the planned flashes)")
+                        help="Target length in seconds: with the derived gap the plan is fitted "
+                             "into it; with a fixed gap, later flashes beyond it are dropped "
+                             "(default: STIM_DURATION_S or 60)")
     parser.add_argument("--seed", type=int, default=None,
                         help="Plan seed; same seed = same flashes and order, different seed = different plan "
                              "(default: STIM_FMAP_SEED or 7)")
@@ -270,14 +285,27 @@ def parse_args() -> argparse.Namespace:
 def main():
     args = parse_args()
     flash_s = args.flash_duration if args.flash_duration is not None else FLASH_S
-    gap_s = args.gap if args.gap is not None else GAP_S
     fraction = args.fraction if args.fraction is not None else FLASH_FRACTION
     seed = args.seed if args.seed is not None else SEED
-    if flash_s <= 0 or gap_s < 0:
-        raise SystemExit("--flash-duration must be positive and --gap non-negative")
+    if flash_s <= 0:
+        raise SystemExit("--flash-duration must be positive")
 
     colors = parse_color_list(COLOR_NAMES)
     plan = build_flash_plan(seed, fraction)
+
+    fit_duration = args.gap is None and not GAP_S_EXPLICIT
+    if fit_duration:
+        target_s = args.duration if args.duration is not None else TARGET_DURATION_S
+        if target_s <= 0:
+            raise SystemExit("--duration must be positive")
+        gap_s = max(0.0, (target_s - len(plan) * flash_s) / len(plan))
+        if len(plan) * flash_s > target_s:
+            print(f"Warning: {len(plan)} flashes at {flash_s:g}s each exceed the "
+                  f"{target_s:g}s target even with no gap; the video runs long.")
+    else:
+        gap_s = args.gap if args.gap is not None else GAP_S
+        if gap_s < 0:
+            raise SystemExit("--gap must be non-negative")
 
     cycle_s = flash_s + gap_s
     for i, event in enumerate(plan):
@@ -384,6 +412,7 @@ def main():
         "sample_interval_s": SAMPLE_INTERVAL_S,
         "flash_duration_s": flash_s,
         "gap_s": gap_s,
+        "gap_fitted_to_duration": fit_duration,
         "blink_hz": BLINK_HZ,
         "flash_fraction": fraction,
         "seed": seed,
@@ -407,7 +436,9 @@ def main():
     print(f"Wrote JSON: {out_json} ({len(plan)} flash events, {len(samples)} time points at {SAMPLE_INTERVAL_S}s)")
     print(f"Flashed {len(plan)} of {GRID_COLS * GRID_ROWS} cells "
           f"({len(plan) / (GRID_COLS * GRID_ROWS):.0%}); one flash every {cycle_s:g}s "
-          f"({flash_s:g}s bright + {gap_s:g}s dark), seed {seed}")
+          f"({flash_s:g}s bright + {gap_s:g}s dark), seed {seed} "
+          f"({duration_s:g}s total"
+          + (", gap fitted to the duration target)" if fit_duration else ")"))
     print("Flashes per screen zone:", ", ".join(f"{z}={n}" for z, n in sorted(zone_counts.items())))
 
 

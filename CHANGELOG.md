@@ -25,11 +25,13 @@ Planned for v2026.12.16.
 - **Field-map stimulus generator** — new `stim-generate/field_map.py` (`uv run field_map`):
   the same 12×8 grid of 96 medium-grey circles as the tracking stimulus, but circles flash
   one at a time in a seeded pseudorandom order — a bright (alternating) color on for 1 s,
-  then 1 s of nothing flashing — stopping after half the field (48 cells) has flashed, with
-  each 3×3 screen zone contributing its proportional share so coverage is even for
-  blind-spot mapping. The JSON records every flash event (cell, pixel x/y, color,
-  onset/offset time) plus 0.25 s samples; configurable via the new `STIM_FMAP_*` variables
-  in `.env.template`.
+  then a dark gap — stopping after half the field (48 cells) has flashed, with each 3×3
+  screen zone contributing its proportional share so coverage is even for blind-spot
+  mapping. The dark gap is derived automatically so the full plan fits the 60 s
+  `STIM_DURATION_S` target (1 s bright + 0.25 s dark at the defaults), matching the other
+  stimulus options' default length; set `STIM_FMAP_GAP_S` to fix the gap yourself. The JSON
+  records every flash event (cell, pixel x/y, color, onset/offset time) plus 0.25 s
+  samples; configurable via the new `STIM_FMAP_*` variables in `.env.template`.
 - **Grid ground-truth JSONs in fusion and refine** — the fusion and refine pages now accept
   every stim-generate JSON shape: grid-style exports (the tracking grid and the new field
   map) are converted to the standard per-object circles form before scoring, and field-map

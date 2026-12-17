@@ -106,8 +106,11 @@ the JSON format.</p>
 <p>For <b>blind-spot mapping</b>: the <b>same 12×8 grid of 96 medium-grey circles</b> as the
 tracking grid, but instead of a moving target, circles <b>flash one at a time in a seeded
 pseudorandom order</b>. A circle turns a bright (alternating) color on for <b>1 s</b>, then
-the screen shows <b>nothing flashing for 1 s</b>, then the next circle signals. Generation
-stops after <b>half the field — 48 of the 96 cells — has flashed</b>, so most dots never
+the screen shows <b>nothing flashing for a dark gap</b>, then the next circle signals.
+<b>The gap is derived so the whole plan fits the 60 s target</b> (<code>STIM_DURATION_S</code>):
+at the defaults that is 48 flashes of 1 s each with a 0.25 s dark gap — <b>full 50%
+coverage completes in 60 s</b>, the same default length as the other stimulus options.
+Generation stops after <b>half the field — 48 of the 96 cells — has flashed</b>, so most dots never
 flash; each of the <b>3×3 screen zones</b> (top-left, top-mid, top-right, … bottom-right)
 contributes its <b>proportional share</b> of the flashes, so the signals cover the screen
 evenly even though the individual flashed dots are random. Same seed → same flashes and
@@ -115,18 +118,18 @@ order (sessions comparable); different seed → a different plan. The JSON recor
 flash event — grid cell, exact pixel x/y, color, onset and offset time — which is exactly
 what the fusion page scores gaze against.</p>
 <h3>Run it</h3>
-<pre><code>uv run --with pygame field_map                             # default: 48 flashes, 96 s
+<pre><code>uv run --with pygame field_map                             # 48 flashes in 60 s
 uv run --with pygame python stim-generate/field_map.py     # run the file directly
 
-# fewer, faster flashes:
+# fixed gap instead of the derived one, fewer flashes:
 uv run --with pygame field_map --fraction 0.25 --gap 0.5</code></pre>
 <h3>Options</h3>
 <table>
 <tr><th>CLI flag</th><th>.env fallback</th><th>Default</th><th>What it does</th></tr>
 <tr><td><code>--flash-duration</code></td><td><code>STIM_FMAP_FLASH_S</code></td><td>1.0</td><td>Seconds one circle stays bright.</td></tr>
-<tr><td><code>--gap</code></td><td><code>STIM_FMAP_GAP_S</code></td><td>1.0</td><td>Seconds of nothing flashing between flashes (one event = flash + gap).</td></tr>
+<tr><td><code>--gap</code></td><td><code>STIM_FMAP_GAP_S</code></td><td>derived</td><td>Seconds of nothing flashing between flashes; without it the gap is derived so the plan fits the duration target (0.25 s at the defaults).</td></tr>
 <tr><td><code>--fraction</code></td><td><code>STIM_FMAP_FRACTION</code></td><td>0.5</td><td>Fraction of the 96 cells that flash before the video ends (0–1).</td></tr>
-<tr><td><code>--duration</code></td><td>—</td><td>no cap</td><td>Cap the video at this many seconds; later flashes are dropped.</td></tr>
+<tr><td><code>--duration</code></td><td><code>STIM_DURATION_S</code></td><td>60</td><td>Target length: with the derived gap the plan is fitted into it; with a fixed gap, later flashes are dropped.</td></tr>
 <tr><td><code>--seed</code></td><td><code>STIM_FMAP_SEED</code></td><td>7</td><td>Plan seed; the same seed produces the identical flashes and order, a different seed a different plan.</td></tr>
 </table>
 <p>Shared settings (<code>STIM_WIDTH/HEIGHT/FPS</code>, <code>STIM_SAMPLE_INTERVAL_S</code>,
@@ -140,8 +143,8 @@ Field-map-specific extras in <code>.env.template</code>: <code>STIM_FMAP_BLINK_H
 <p>Written to <code>stim-generate/generated_movies/fieldmap/</code>, with the same UUIDv7
 naming as the other generators (JSON matches the video name except the extension):</p>
 <ul>
-<li><code>field_map_48flashes_96s_0198c7a2b7c07c60b1f2e3a4b5c6d7e8.mp4</code> — the field-map stimulus video.</li>
-<li><code>field_map_48flashes_96s_0198c7a2b7c07c60b1f2e3a4b5c6d7e8.json</code> — every flash
+<li><code>field_map_48flashes_59.75s_0198c7a2b7c07c60b1f2e3a4b5c6d7e8.mp4</code> — the field-map stimulus video.</li>
+<li><code>field_map_48flashes_59.75s_0198c7a2b7c07c60b1f2e3a4b5c6d7e8.json</code> — every flash
 event (<code>col</code>/<code>row</code>, <code>x</code>/<code>y</code>, <code>color_index</code>,
 <code>zone</code>, <code>onset_s</code>/<code>offset_s</code>) plus 0.25 s
 <code>samples[]</code>. Load it in the fusion page's ground-truth mode: each flashed circle
