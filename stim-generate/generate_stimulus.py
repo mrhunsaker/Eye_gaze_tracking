@@ -156,11 +156,15 @@ def _uuid7_hex() -> str:
 OUT_PREFIX = _cfg("STIM_OUTPUT_PREFIX", "visual_field_5circles")
 CRF = _cfg("STIM_CRF", 18, int)
 FFMPEG_PRESET = _cfg("STIM_PRESET", "medium")
-_OUT_DIR = SCRIPT_DIR / "generated_movies" / "5circle"
+STIM_OUT_DIR = Path(_cfg(
+    "EYEGAZE_STIM_DIR",
+    str(Path.home() / "Documents" / "eye-gaze-tracking" / "stimulus-videos"),
+)).expanduser()
+_OUT_DIR = STIM_OUT_DIR / "5circle"
 _OUTPUT_UID = _uuid7_hex()
-OUT_MP4 = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_{_OUTPUT_UID}.mp4")
-OUT_JSON = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_{_OUTPUT_UID}.json")
-OUT_CSV = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_{_OUTPUT_UID}_frames.csv")
+OUT_MP4 = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_seed0_{_OUTPUT_UID}.mp4")
+OUT_JSON = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_seed0_{_OUTPUT_UID}.json")
+OUT_CSV = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_seed0_{_OUTPUT_UID}_frames.csv")
 
 # Keep margins small so circles reach far-left, far-right, top, bottom, and corners
 MARGIN_X = _cfg("STIM_MARGIN_X", 28, int)
@@ -339,6 +343,7 @@ def main():
         "fps": FPS,
         "duration_s": DURATION_S,
         "sample_interval_s": SAMPLE_INTERVAL_S,
+        "seed": 0,
         "circle_colors": [c[0] for c in CIRCLES],
         "circle_radius_px": RADIUS_PX,
         "samples": samples,

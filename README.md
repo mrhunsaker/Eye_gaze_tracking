@@ -220,8 +220,12 @@ runs at `127.0.0.1`.
    calibrated), and (if enabled) the captured `.stimulus.webm` are saved to a
    UTC-timestamped folder for the session:
    `~/Documents/eye-gaze-tracking/<session_label>_%Y%m%d%H%M%S%f/` (subsecond precision
-   means batch sessions never overwrite each other). Download links are also shown as an
-   optional extra copy; move the base folder with `EYEGAZE_DATA_DIR` in `.env`. Everything
+   means batch sessions never overwrite each other). The server writes a `README.md`
+   into each session folder explaining every file it may hold. Download links are also
+   shown as an
+   optional extra copy; move the base folder with `EYEGAZE_DATA_DIR` in `.env`, and use
+   the page's **Open session folder** / **Open data folder** / **Open stimulus videos**
+   buttons to jump straight to these locations. Everything
    a later step needs lives in this one folder, and every loading page can take the folder
    itself and match files by name.
 4. **Analyze** — pick the session **folder** (the recording, session JSON, and calibration
@@ -266,14 +270,17 @@ Renders the controlled **5-circle visual-field stimulus** (`visual_field_5circle
 screen to probe the entire visual field. Circles are drawn at a **132 px diameter** by
 default (`STIM_RADIUS_PX=66`, 3× the original 44 px) so they are easy to see and to
 gaze-localize on a laptop webcam. Every file is written to
-**`stim-generate/generated_movies/5circle/`** with a **UUIDv7 suffix** (`.hex` form, no
+**`~/Documents/eye-gaze-tracking/stimulus-videos/5circle/`** (the `EYEGAZE_STIM_DIR`
+folder — see [Configuration reference](#configuration-reference)) with a **UUIDv7
+suffix** (`.hex` form, no
 hyphens) before the extension, so batch runs never collide or produce `(1)` copies — and
-the JSON keeps the same name as the video except the extension:
+the JSON keeps the same name as the video except the extension. The five-circle
+choreography is fully deterministic, so its files carry the fixed `seed0` marker:
 
-- `visual_field_5circles_60s_<uuid7>.mp4` — the stimulus video to play in the recorder;
-- `visual_field_5circles_60s_<uuid7>.json` — **ground truth**: every circle's exact pixel
+- `visual_field_5circles_60s_seed0_<uuid7>.mp4` — the stimulus video to play in the recorder;
+- `visual_field_5circles_60s_seed0_<uuid7>.json` — **ground truth**: every circle's exact pixel
   position every **0.25 s** (plus `circle_radius_px`), used directly by the fusion page;
-- `visual_field_5circles_60s_<uuid7>_frames.csv` — per-frame coordinates for all five circles.
+- `visual_field_5circles_60s_seed0_<uuid7>_frames.csv` — per-frame coordinates for all five circles.
 
 ```bash
 uv run --with pygame generate_stimulus                 # entry point
@@ -290,8 +297,10 @@ to an adjacent cell, including the wrap back to the start), so tracking skill is
 across the whole screen; at 1 s/step a full lap takes 96 s. Same seed → same lap (sessions
 comparable), different seed → different lap. The JSON records the colored circle's location
 at every timepoint; the other 95 circles are just visual reference points. Outputs go to
-**`stim-generate/generated_movies/stimtrack/`** with the same **UUIDv7** naming as the
-five-circle generator: `tracking_grid_<color>_<duration>s_<uuid7>.mp4` and a matching
+**`~/Documents/eye-gaze-tracking/stimulus-videos/stimtrack/`** (the `EYEGAZE_STIM_DIR`
+folder) with the same **UUIDv7** naming as the
+five-circle generator plus the path seed in the name:
+`tracking_grid_<color>_<duration>s_seed<seed>_<uuid7>.mp4` and a matching
 `.json` (same name, different extension).
 
 ```bash
@@ -327,8 +336,9 @@ records **every flash event** — grid cell, pixel x/y, color, onset and offset 
 each flashed circle is scored as its own object over its flash window, so the report gives
 gaze-on-flash per location — a flashed circle nobody looked at is a candidate blind spot.
 Outputs go to
-**`stim-generate/generated_movies/fieldmap/`** with the same **UUIDv7** naming:
-`field_map_<n>flashes_<duration>s_<uuid7>.mp4` and a matching `.json` (same name,
+**`~/Documents/eye-gaze-tracking/stimulus-videos/fieldmap/`** (the `EYEGAZE_STIM_DIR`
+folder) with the same **UUIDv7** naming plus the plan seed:
+`field_map_<n>flashes_<duration>s_seed<seed>_<uuid7>.mp4` and a matching `.json` (same name,
 different extension).
 
 ```bash
@@ -353,7 +363,9 @@ Every generator setting is optional and configurable from `.env` — duration, f
 resolution, 0.25 s sample interval, circle radius, margins, the circle list
 (`color:mode` pairs, e.g. `STIM_CIRCLES=red:perimeter_cw,blue:lissajous_borders`), output
 file names, and ffmpeg quality. See [Configuration reference](#configuration-reference)
-for the full list; outputs are always written to `stim-generate/generated_movies/` with a
+for the full list; outputs are always written to the stimulus folder
+(`EYEGAZE_STIM_DIR`, default `~/Documents/eye-gaze-tracking/stimulus-videos/`) with a
+`seed<seed>` marker and a
 UUIDv7 suffix derived from the moment of generation.
 
 **Trajectory modes** (the `mode` in each `color:mode` pair — how that circle moves):
@@ -383,7 +395,8 @@ Everything below is optional.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `EYEGAZE_DATA_DIR` | `~/Documents/eye-gaze-tracking` | Base folder the local server saves into. Each session gets one UTC-timestamped subfolder: `<session_label>_%Y%m%d%H%M%S%f` (year→seconds + microseconds), so batch sessions and repeated exports never overwrite each other. Recordings, session JSONs, and analysis exports are written there; when the local server is not available (GitHub Pages), files fall back to the browser's Downloads folder. |
+| `EYEGAZE_DATA_DIR` | `~/Documents/eye-gaze-tracking` | Base folder the local server saves into. Each session gets one UTC-timestamped subfolder: `<session_label>_%Y%m%d%H%M%S%f` (year→seconds + microseconds), so batch sessions and repeated exports never overwrite each other. Inside it, the original recording, `.session.json`, `.calibration.json`, and the data exports (csv/json/txt) stay at the top level, exported stills go to `images/`, and every video that is not the original recording goes to `videos/`; a `README.md` documenting the layout is written into each session folder. When the local server is not available (GitHub Pages), files fall back to the browser's Downloads folder. |
+| `EYEGAZE_STIM_DIR` | `~/Documents/eye-gaze-tracking/stimulus-videos` | Folder the stim-generate programs write their stimulus videos into (`5circle/`, `stimtrack/`, `fieldmap/` subfolders), and the folder the recorder page's **Open stimulus videos** button opens. |
 | `EYEGAZE_PORT` | `8000` | Preferred port for `serve.py` (a CLI port argument wins). Use e.g. `7911` when Docker or other projects already occupy 8000/8080; if the preferred port is busy, 8000–8010 are tried before giving up. |
 
 **LLM providers** — in `.env.template`, uncomment exactly ONE provider block and leave all
@@ -428,7 +441,7 @@ replies — falling back to the OpenAI-compatible endpoint. No API key unless yo
 | `STIM_MARGIN_X` | `28` | Horizontal margin circles can reach (px) |
 | `STIM_MARGIN_Y` | `28` | Vertical margin circles can reach (px) |
 | `STIM_CIRCLES` | 5 defaults above | `color:mode` pairs, 1–8 entries |
-| `STIM_OUTPUT_PREFIX` | `visual_field_5circles` | Output file name prefix (written to `stim-generate/generated_movies/5circle/` with a UUIDv7 suffix; JSON matches the video name except the extension) |
+| `STIM_OUTPUT_PREFIX` | `visual_field_5circles` | Output file name prefix (written to `EYEGAZE_STIM_DIR/5circle/` with a `seed0` marker and UUIDv7 suffix; JSON matches the video name except the extension) |
 | `STIM_CRF` | `18` | ffmpeg libx264 quality (lower = better/larger) |
 | `STIM_PRESET` | `medium` | ffmpeg libx264 preset |
 
@@ -440,7 +453,7 @@ replies — falling back to the OpenAI-compatible endpoint. No API key unless yo
 | `STIM_TRACK_COLOR` | `yellow` | Bright target color (CLI `--color`/`--tracking` overrides) |
 | `STIM_TRACK_RADIUS_PX` | `36` | Target circle radius in px |
 | `STIM_TRACK_SEED` | `7` | Path seed (same seed = same full-coverage lap) |
-| `STIM_TRACK_OUTPUT_PREFIX` | `tracking_grid` | Output file-name prefix (written to `stim-generate/generated_movies/stimtrack/` with a UUIDv7 suffix) |
+| `STIM_TRACK_OUTPUT_PREFIX` | `tracking_grid` | Output file-name prefix (written to `EYEGAZE_STIM_DIR/stimtrack/` with a `seed<seed>` marker and UUIDv7 suffix) |
 
 **Field-map stimulus** (`STIM_FMAP_*`, read by `stim-generate/field_map.py`; CLI flags `--flash-duration`, `--gap`, `--fraction`, `--duration`, `--seed` override these):
 
@@ -453,7 +466,7 @@ replies — falling back to the OpenAI-compatible endpoint. No API key unless yo
 | `STIM_FMAP_COLORS` | `red,green,blue,orange,yellow` | Bright colors, alternating from flash to flash and cycling through the list |
 | `STIM_FMAP_RADIUS_PX` | `36` | Grid circle radius in px |
 | `STIM_FMAP_SEED` | `7` | Plan seed (same seed = same flashes and order) |
-| `STIM_FMAP_OUTPUT_PREFIX` | `field_map` | Output file-name prefix (written to `stim-generate/generated_movies/fieldmap/` with a UUIDv7 suffix) |
+| `STIM_FMAP_OUTPUT_PREFIX` | `field_map` | Output file-name prefix (written to `EYEGAZE_STIM_DIR/fieldmap/` with a `seed<seed>` marker and UUIDv7 suffix) |
 **In-app options** (per page, saved with the session): engine choice and frame stride
 (sensitivity), dropout interpolation limit, calibration on/off, screen capture on/off,
 VLM frame interval and confidence threshold on the refine page, fusion radius override and
@@ -510,7 +523,7 @@ app/
   js/plots.js       Timeline plot, heat map + zone accumulation, gap analysis
   js/llm.js         Provider adapters (OpenRouter/OpenAI/Anthropic/Gemini/Ollama-local), prompts, ground-truth + LLM fusion scoring
   js/refine.js      Refinement prompt, consensus engine (correction field + gap fill), coverage plot
-stim-generate/      Stimulus generators: 5-circle visual-field video + tracking-grid video + 12x8 field-map flash video (ground-truth JSONs); outputs land in stim-generate/generated_movies/{5circle,stimtrack,fieldmap}/ with UUIDv7 file names
+stim-generate/      Stimulus generators: 5-circle visual-field video + tracking-grid video + 12x8 field-map flash video (ground-truth JSONs); outputs land in EYEGAZE_STIM_DIR/{5circle,stimtrack,fieldmap}/ with seed<seed> + UUIDv7 file names
 generate_stimulus.py            Entry-point shim: `uv run generate_stimulus` runs stim-generate/generate_stimulus.py
 generate_tracking_stimulus.py   Entry-point shim: `uv run generate_tracking_stimulus`
 field_map.py                    Entry-point shim: `uv run field_map`

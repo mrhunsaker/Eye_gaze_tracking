@@ -128,9 +128,12 @@ half the field, evenly spread for blind-spot mapping).</p>
 <pre><code>uv run --with pygame python stim-generate/generate_stimulus.py   # needs ffmpeg on PATH
 uv run --with pygame generate_tracking_stimulus --color yellow   # grid variant
 uv run --with pygame field_map                                   # field-map variant</code></pre>
-<p>Keep the two outputs together (both are written to
-<code>stim-generate/generated_movies/</code> — <code>5circle/</code>, <code>stimtrack/</code>,
-or <code>fieldmap/</code> — with a UUIDv7 suffix, the JSON
+<p>Keep the two outputs together (both are written to the stimulus folder
+<code>EYEGAZE_STIM_DIR</code> — default
+<code>~/Documents/eye-gaze-tracking/stimulus-videos/</code>, in <code>5circle/</code>,
+<code>stimtrack/</code>,
+or <code>fieldmap/</code> subfolders — with a UUIDv7 suffix and the <code>seed&lt;n&gt;</code>
+marker in the name, the JSON
 matching the video name except the extension): the <code>.mp4</code> for playback and the
 <code>.json</code> for fusion. Every setting — duration,
 fps, resolution, sample interval, circles, margins — can be overridden via optional

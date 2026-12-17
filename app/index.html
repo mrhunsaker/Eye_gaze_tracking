@@ -64,6 +64,11 @@
     <p class="hint">Download all the files — they are the input for <a href="analyze.html">gaze analysis</a>. Keep them together. The calibration is written to its own <code>.calibration.json</code> as well as inside the session JSON, so offline or later analysis can load it directly instead of depending on anything left in this browser.</p>
     <p class="status" aria-live="polite" id="saveStatus"></p>
     <div id="downloads"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="openSessionBtn" class="secondary" style="display:none">Open session folder</button>
+      <button id="openDataBtn" class="secondary">Open data folder</button>
+      <button id="openStimBtn" class="secondary">Open stimulus videos</button>
+    </div>
   </section>
 </main>
 
@@ -93,6 +98,7 @@ let videoStartPerf = 0;
 let offsetVideoStartAfterRecMs = null;
 let calibrating = false;
 let currentCalPoint = -1;
+let lastSavedSession = null;
 let calSamples = [];
 let liveScanRunning = false;
 let liveScanActive = false;
@@ -381,6 +387,8 @@ function onRecordingStopped() {
       const first = results[0];
       if (first && first.saved) {
         status($("saveStatus"), "Session saved to " + first.dir + " — open the analysis page and load these files. The ⬇ links above are an extra copy for the browser's Downloads folder if you want one.", "ok");
+        lastSavedSession = name;
+        $("openSessionBtn").style.display = "";
       } else {
         status($("saveStatus"), "Session files downloaded — the local save folder was unavailable. Open the analysis page and load these files.", "ok");
       }
@@ -456,6 +464,10 @@ $("recordPlayBtn").addEventListener("click", async () => {
 });
 
 $("stopBtn").addEventListener("click", () => stopSession(true));
+
+$("openSessionBtn").addEventListener("click", () => Sessions.openFolder("session", lastSavedSession));
+$("openDataBtn").addEventListener("click", () => Sessions.openFolder("data"));
+$("openStimBtn").addEventListener("click", () => Sessions.openFolder("stimulus"));
 </script>
 </body>
 </html>

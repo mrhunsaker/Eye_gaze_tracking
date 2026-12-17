@@ -17,8 +17,11 @@
 <code>generate_stimulus.py</code> (five-circle),
 <code>generate_tracking_stimulus.py</code> (tracking grid), or <code>field_map.py</code>
 (field map) — its JSON export
-(<code>stim-generate/generated_movies/5circle/</code>, <code>stimtrack/</code>, or
-<code>fieldmap/</code>; the JSON always matches the video name except the extension)
+(<code>stim-generate</code> output folder: <code>5circle/</code>, <code>stimtrack/</code>, or
+<code>fieldmap/</code> under <code>EYEGAZE_STIM_DIR</code>, default
+<code>~/Documents/eye-gaze-tracking/stimulus-videos/</code>; the JSON always matches the
+video name except the extension, and every name carries the generator's
+<code>seed&lt;n&gt;</code> marker)
 contains exact object positions/timepoints, plus the circle radius. Fusion becomes
 deterministic:</p>
 <ul>

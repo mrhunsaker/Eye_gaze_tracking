@@ -74,9 +74,17 @@ behavior.</p>
 the Windows executable), all of these files are saved automatically into one
 UTC-timestamped folder per session under <code>~/Documents/eye-gaze-tracking/</code> —
 named <code>&lt;session_label&gt;_%Y%m%d%H%M%S%f</code> (year, month, day, hours, minutes,
-seconds, microseconds, in UTC) so batch sessions never overwrite each other. The ⬇
+seconds, microseconds, in UTC) so batch sessions never overwrite each other. The server
+writes a <code>README.md</code> into each session folder explaining every file it may hold,
+and later exports keep the same layout: stills in <code>images/</code>, every video that
+is not the original recording in <code>videos/</code>, everything else at the top level.
+The ⬇
 download links on the page are an optional extra copy for the browser's Downloads folder;
-set <code>EYEGAZE_DATA_DIR</code> in <code>.env</code> to move the base folder.</p>
+set <code>EYEGAZE_DATA_DIR</code> in <code>.env</code> to move the base folder. The
+<b>Open session folder</b>, <b>Open data folder</b>, and <b>Open stimulus videos</b>
+buttons open these locations directly (stimulus videos live in
+<code>EYEGAZE_STIM_DIR</code>, default
+<code>~/Documents/eye-gaze-tracking/stimulus-videos/</code>).</p>
 <table>
 <tr><th>File</th><th>Contents</th></tr>
 <tr><td><code>&lt;label&gt;.webm</code></td><td>Webcam recording (VP9/VP8 in WebM).</td></tr>
