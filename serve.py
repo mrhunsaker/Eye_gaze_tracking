@@ -722,7 +722,48 @@ def bind_server(preferred):
     raise SystemExit(f"Could not bind a port (tried {preferred}, then 8000-8010): {last_error}")
 
 
+def retention_days():
+    """Days to keep original webcam recordings, 0 disables pruning."""
+    raw = os.environ.get("EYEGAZE_RETENTION_DAYS") or read_env_value("EYEGAZE_RETENTION_DAYS", "")
+    try:
+        return max(0, int(float(raw)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def prune_recordings(max_age_days, now=None):
+    """Delete only the original `<session>.webm` of sessions older than the
+    cutoff; every data file (CSV/JSON) is kept. Returns the removed paths."""
+    if max_age_days <= 0:
+        return []
+    root = data_dir()
+    if not root.is_dir():
+        return []
+    now = time.time() if now is None else now
+    cutoff = now - max_age_days * 86400.0
+    removed = []
+    for folder in sorted(root.iterdir()):
+        if not folder.is_dir():
+            continue
+        age_source = folder / "session.json"
+        mtime = (age_source if age_source.is_file() else folder).stat().st_mtime
+        if mtime >= cutoff:
+            continue
+        for video in sorted(folder.glob("*.webm")):
+            if video.is_file():
+                try:
+                    video.unlink()
+                    removed.append(str(video))
+                except OSError as exc:
+                    print(f"Retention: could not remove {video}: {exc}")
+    return removed
+
+
 def main():
+    pruned = prune_recordings(retention_days())
+    if pruned:
+        print(f"Retention: removed {len(pruned)} recording(s) older than "
+              f"{retention_days()} day(s) (data exports kept)")
     server, port = bind_server(read_port())
     url = f"http://127.0.0.1:{port}/app/index.html"
     env_keys = ", ".join(sorted(read_dotenv()))

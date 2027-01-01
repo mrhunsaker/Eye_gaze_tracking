@@ -306,3 +306,40 @@ def test_session_delete_requires_token_and_stays_inside_data(server):
     status, _ = request(port, "POST", "/session-delete?session=..%2Fup", headers=headers)
     assert status in (400, 404)
     assert (data_dir / "keepme").exists()
+
+
+def _mk_retention_session(root, name, age_days, with_video=True):
+    folder = root / name
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "session.json").write_text(json.dumps({"session": name}), encoding="utf-8")
+    old = __import__("time").time() - age_days * 86400
+    import os
+    os.utime(folder / "session.json", (old, old))
+    if with_video:
+        (folder / f"{name}.webm").write_bytes(b"video")
+        os.utime(folder / f"{name}.webm", (old, old))
+    (folder / "gaze.csv").write_text("t,x,y\n", encoding="utf-8")
+    return folder
+
+
+def test_retention_prunes_old_webm_only(tmp_path, monkeypatch):
+    monkeypatch.setenv("EYEGAZE_DATA_DIR", str(tmp_path / "data"))
+    root = tmp_path / "data"
+    old = _mk_retention_session(root, "old_session", age_days=30)
+    fresh = _mk_retention_session(root, "fresh_session", age_days=1)
+    removed = serve.prune_recordings(7)
+    assert len(removed) == 1
+    assert not (old / "old_session.webm").exists()
+    assert (old / "gaze.csv").exists()
+    assert (fresh / "fresh_session.webm").exists()
+
+
+def test_retention_disabled_and_bad_value(tmp_path, monkeypatch):
+    monkeypatch.setenv("EYEGAZE_DATA_DIR", str(tmp_path / "data"))
+    root = tmp_path / "data"
+    _mk_retention_session(root, "old_session", age_days=30)
+    assert serve.prune_recordings(0) == []
+    monkeypatch.setenv("EYEGAZE_RETENTION_DAYS", "not-a-number")
+    assert serve.retention_days() == 0
+    monkeypatch.setenv("EYEGAZE_RETENTION_DAYS", "7")
+    assert serve.retention_days() == 7
