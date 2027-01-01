@@ -19,6 +19,7 @@
   <a href="anonymize.html" class="active">3 · Anonymize</a>
   <a href="refine.html">4 · Refine (LLM)</a>
   <a href="fusion.html">5 · Stimulus fusion</a>
+  <a href="progress.html">6 · Students &amp; progress</a>
 </nav>
 
 <main>
@@ -490,7 +491,7 @@ $("reviewBtn").addEventListener("click", async () => {
   if (!built) return status($("reviewStatus"), "Build the anonymized video first (step 2).", "warn");
   const provider = L.PROVIDERS[providerSel.value];
   const key = keyInput.value.trim();
-  if (!key && !provider.keyOptional) return status($("reviewStatus"), "Enter an API key for the selected provider.", "warn");
+  if (!key && !provider.keyOptional && !L.envHasKey(providerSel.value)) return status($("reviewStatus"), "Enter an API key for the selected provider (or add one to the local .env).", "warn");
   if ($("rememberKey").checked) localStorage.setItem("gaze-llm-" + providerSel.value, key);
   const model = modelInput.value.trim() || provider.defaultModel;
 

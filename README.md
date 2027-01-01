@@ -292,8 +292,8 @@ duration), the requested seed is kept and the rendered report lists the under-vi
 cells.
 
 ```bash
-uv run --with pygame generate_stimulus                 # entry point
-uv run --with pygame python stim-generate/generate_stimulus.py   # run the file directly
+uv run --extra stim generate_stimulus                 # entry point
+uv run --extra stim python stim-generate/generate_stimulus.py   # run the file directly
 ```
 
 ### 2 · Tracking-grid movie (`generate_tracking_stimulus.py`)
@@ -313,8 +313,8 @@ five-circle generator plus the path seed in the name:
 `.json` (same name, different extension).
 
 ```bash
-uv run --with pygame generate_tracking_stimulus --color yellow        # or: --tracking yellow
-uv run --with pygame generate_tracking_stimulus --color blue --step-duration 0.5 --duration 30
+uv run --extra stim generate_tracking_stimulus --color yellow        # or: --tracking yellow
+uv run --extra stim generate_tracking_stimulus --color blue --step-duration 0.5 --duration 30
 ```
 
 | Flag | .env fallback | Default | Meaning |
@@ -351,9 +351,9 @@ override moves them elsewhere) with the same **UUIDv7** naming plus the plan see
 different extension).
 
 ```bash
-uv run --with pygame field_map                             # 48 flashes in 60 s
-uv run --with pygame python stim-generate/field_map.py     # run the file directly
-uv run --with pygame field_map --fraction 0.25 --gap 0.5   # fixed gap, fewer flashes
+uv run --extra stim field_map                             # 48 flashes in 60 s
+uv run --extra stim python stim-generate/field_map.py     # run the file directly
+uv run --extra stim field_map --fraction 0.25 --gap 0.5   # fixed gap, fewer flashes
 ```
 
 | Flag | .env fallback | Default | Meaning |
@@ -378,11 +378,11 @@ trajectory-phase jitter, writing everything into each generator's own subfolder 
 studies (same protocol, several stimulus arrangements) or to stock up on session stimuli.
 
 ```bash
-uv run --with pygame generate_batch                  # interactive: asks for the seeds
-uv run --with pygame generate_batch --seeds 7,8,9    # skip the prompt
-uv run --with pygame generate_batch --seeds 7,8 --duration 10
-uv run --with pygame generate_batch --generators tracking,fieldmap
-uv run --with pygame generate_batch --seeds 7,8,9 --timeout 600
+uv run --extra stim generate_batch                  # interactive: asks for the seeds
+uv run --extra stim generate_batch --seeds 7,8,9    # skip the prompt
+uv run --extra stim generate_batch --seeds 7,8 --duration 10
+uv run --extra stim generate_batch --generators tracking,fieldmap
+uv run --extra stim generate_batch --seeds 7,8,9 --timeout 600
 ```
 
 Seeds are integers; same seed always reproduces the same videos (each run still gets a
@@ -436,6 +436,7 @@ Everything below is optional.
 | `EYEGAZE_DATA_DIR` | `~/Documents/eye-gaze-tracking` | Base folder the local server saves into. Each session gets one UTC-timestamped subfolder: `<session_label>_%Y%m%d%H%M%S%f` (year→seconds + microseconds), so batch sessions and repeated exports never overwrite each other. Inside it, the original recording, `.session.json`, `.calibration.json`, and the data exports (csv/json/txt) stay at the top level, exported stills go to `images/`, and every video that is not the original recording goes to `videos/`; a `README.md` documenting the layout is written into each session folder. When the local server is not available (GitHub Pages), files fall back to the browser's Downloads folder. |
 | `EYEGAZE_STIM_DIR` | `stim-generate/generated_movies` (repo checkouts; `~/Documents/eye-gaze-tracking/stimulus-videos` otherwise) | Folder the stim-generate programs write their stimulus videos into (`5circle/`, `stimtrack/`, `fieldmap/` subfolders), and the folder the recorder page's **Open stimulus videos** button opens. |
 | `EYEGAZE_PORT` | `8000` | Preferred port for `serve.py` (a CLI port argument wins). Use e.g. `7911` when Docker or other projects already occupy 8000/8080; if the preferred port is busy, 8000–8010 are tried before giving up. |
+| `EYEGAZE_RETENTION_DAYS` | `0` (off) | Days to keep each session's original webcam recording. When set, `serve.py` deletes only the original `.webm` of sessions older than this at startup; every data export (`.session.json`, `.calibration.json`, csv/json/txt) is always kept. |
 
 **LLM providers** — in `.env.template`, uncomment exactly ONE provider block and leave all
 others commented (Ollama ships active as the privacy-preserving default); the provider you
@@ -518,7 +519,7 @@ re-appearance look-latency window, and "remember key on this laptop". Each guide
 uv run serve.py                                   # app at http://127.0.0.1:8000
 uv run serve.py --open                            # + open the browser
 uv run serve.py 8500                              # custom port
-uv run --with pygame python stim-generate/generate_stimulus.py   # stimulus + ground truth (needs ffmpeg on PATH)
+uv run --extra stim python stim-generate/generate_stimulus.py   # stimulus + ground truth (needs ffmpeg on PATH)
 ```
 
 Without uv: `python3 serve.py`, or any static server (`python3 -m http.server 8000` —
@@ -556,7 +557,10 @@ app/
   anonymize.html    Privacy step: landmark-only video + landmark JSON + frame-by-frame LLM review
   refine.html       LLM verification of the landmark track → consensus gaze, blind-spot plot, circle comparison
   fusion.html       Stimulus fusion (ground-truth JSON or vision LLM) and behavior scoring
+  progress.html     Students & progress: per-student session grouping, coverage trends, printable reports, class CSV
+  latency.html      Webcam-vs-screen latency self-test (flash detection through the camera)
   js/gaze.js        Face Landmarker loading, gaze features, calibration fit, scan loop, fixations
+  js/gazemath.js    Pure gaze math shared by gaze/plots/refine (affine fit, medians, linear solve)
   js/anonymize.js   Anonymized-frame renderer/recorder, landmark compaction, LLM review, re-plot
   js/plots.js       Timeline plot, heat map + zone accumulation, gap analysis
   js/llm.js         Provider adapters (OpenRouter/OpenAI/Anthropic/Gemini/Ollama-local), prompts, ground-truth + LLM fusion scoring
@@ -566,10 +570,12 @@ generate_stimulus.py            Entry-point shim: `uv run generate_stimulus` run
 generate_tracking_stimulus.py   Entry-point shim: `uv run generate_tracking_stimulus`
 field_map.py                    Entry-point shim: `uv run field_map`
 generate_batch.py               Entry-point shim: `uv run generate_batch`
+eyegaze_config.py   Shared .env/config loader used by serve.py and the generators
 serve.py            Zero-dependency static server; run with `uv run serve.py`
 packaging/          Desktop builds: Windows exe (build_windows.bat, PyInstaller spec, icon), Linux AppImage (build_appimage.sh), macOS app (build_macos.sh)
 docs/               Documentation site (published to GitHub Pages)
-.github/workflows/  Pages deploy workflow
+tests/              pytest suite (serve.py + generators + config) and node tests (js/gazemath.js, plot/coverage math)
+.github/workflows/  Pages deploy workflow + PR CI (ruff, pytest, node checks)
 ```
 
 ## Privacy & security
@@ -579,7 +585,14 @@ docs/               Documentation site (published to GitHub Pages)
   upload-safe artifact is a landmark-only video (dots on a blank background), and the
   per-frame landmark JSON stays local.
 - API keys come from a local `.env` file (gitignored, read only by `uv run serve.py`) or
-  are pasted into the page; either way they are held in the browser only.
+  are pasted into the page; either way they are held in the browser only. When the app
+  runs through `serve.py`, LLM requests are proxied by the local server (`/llm`) so
+  `.env` keys never have to be injected into the page at all.
+- Every server endpoint (saves, config, session files, LLM proxy) is loopback-only and
+  refuses requests whose Host/Origin is not `127.0.0.1`.
+- After the first online run, a service worker caches the app's static files and the
+  MediaPipe/MAIDR CDN assets, so a laptop without internet can still run sessions
+  (localhost use only — the app never leaves the laptop).
 - Ground-truth fusion (stim-generate JSON) sends nothing anywhere. Vision-LLM fusion sends
   **only downscaled stimulus frames** — never webcam footage — to the chosen provider.
 - See [SECURITY.md](SECURITY.md) for reporting vulnerabilities and

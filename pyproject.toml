@@ -17,15 +17,29 @@ generate_tracking_stimulus = "generate_tracking_stimulus:main"
 field_map = "field_map:main"
 generate_batch = "generate_batch:main"
 
+[project.optional-dependencies]
+# The stimulus generators need pygame (and ffmpeg on PATH); the local server
+# and the browser app do not. `uv sync --extra stim` or `uv run --extra stim`.
+stim = ["pygame>=2.6"]
+
 [dependency-groups]
 build = ["pyinstaller>=6.10"]
 
 [tool.hatch.build.targets.wheel]
 include = [
     "serve.py",
-    "main.py",
+    "eyegaze_config.py",
     "generate_stimulus.py",
     "generate_tracking_stimulus.py",
     "field_map.py",
     "generate_batch.py",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff.lint]
+# Correctness-focused; this codebase is not formatted to style-rule strictness.
+select = ["E", "F", "W"]
+ignore = ["E402", "E501"]

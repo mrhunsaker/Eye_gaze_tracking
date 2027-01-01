@@ -29,9 +29,9 @@ by at least two distinct circles within the default 60 s. Every object's exact p
 logged at 0.25 s bins — this JSON is the ground truth the fusion page scores gaze against,
 so screen capture is never needed.</p>
 <h3>Run it</h3>
-<pre><code>uv run --with pygame generate_stimulus
+<pre><code>uv run --extra stim generate_stimulus
 # or run the file directly:
-uv run --with pygame python stim-generate/generate_stimulus.py</code></pre>
+uv run --extra stim python stim-generate/generate_stimulus.py</code></pre>
 <h3>Options</h3>
 <p>All options are <code>STIM_*</code> variables in <code>.env</code> (see
 <code>.env.template</code>): canvas size, fps, duration, JSON bin size, margins, circle
@@ -71,12 +71,12 @@ Same seed → same lap (sessions comparable); different seed → different lap. 
 exactly where the colored circle was at every timepoint. The other 95 circles are just
 consistent reference points and are not in the JSON.</p>
 <h3>Run it</h3>
-<pre><code>uv run --with pygame generate_tracking_stimulus --color yellow
+<pre><code>uv run --extra stim generate_tracking_stimulus --color yellow
 # equivalent long form:
-uv run --with pygame generate_tracking_stimulus --tracking yellow
+uv run --extra stim generate_tracking_stimulus --tracking yellow
 
 # faster steps, custom length:
-uv run --with pygame generate_tracking_stimulus --color blue --step-duration 0.5 --duration 30</code></pre>
+uv run --extra stim generate_tracking_stimulus --color blue --step-duration 0.5 --duration 30</code></pre>
 <h3>Options</h3>
 <table>
 <tr><th>CLI flag</th><th>.env fallback</th><th>Default</th><th>What it does</th></tr>
@@ -124,11 +124,11 @@ order (sessions comparable); different seed → a different plan. The JSON recor
 flash event — grid cell, exact pixel x/y, color, onset and offset time — which is exactly
 what the fusion page scores gaze against.</p>
 <h3>Run it</h3>
-<pre><code>uv run --with pygame field_map                             # 48 flashes in 60 s
-uv run --with pygame python stim-generate/field_map.py     # run the file directly
+<pre><code>uv run --extra stim field_map                             # 48 flashes in 60 s
+uv run --extra stim python stim-generate/field_map.py     # run the file directly
 
 # fixed gap instead of the derived one, fewer flashes:
-uv run --with pygame field_map --fraction 0.25 --gap 0.5</code></pre>
+uv run --extra stim field_map --fraction 0.25 --gap 0.5</code></pre>
 <h3>Options</h3>
 <table>
 <tr><th>CLI flag</th><th>.env fallback</th><th>Default</th><th>What it does</th></tr>
@@ -190,11 +190,11 @@ for diagnosis. The script refuses to start when ffmpeg is missing. The five-circ
 generator may substitute a seed: if the requested seed's arrangement leaves a 12×8 cell
 visited by fewer than 2 distinct circles at the chosen duration, it walks forward to the
 first seed that passes and records it as <code>effective_seed</code> in the JSON.</p>
-<pre><code>uv run --with pygame generate_batch                  # interactive: asks for the seeds
-uv run --with pygame generate_batch --seeds 7,8,9    # skip the prompt
-uv run --with pygame generate_batch --seeds 7,8 --duration 10
-uv run --with pygame generate_batch --generators tracking,fieldmap
-uv run --with pygame generate_batch --seeds 7,8,9 --timeout 600</code></pre>
+<pre><code>uv run --extra stim generate_batch                  # interactive: asks for the seeds
+uv run --extra stim generate_batch --seeds 7,8,9    # skip the prompt
+uv run --extra stim generate_batch --seeds 7,8 --duration 10
+uv run --extra stim generate_batch --generators tracking,fieldmap
+uv run --extra stim generate_batch --seeds 7,8,9 --timeout 600</code></pre>
 </div>
 
 </main>

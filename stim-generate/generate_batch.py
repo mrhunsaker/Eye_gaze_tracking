@@ -15,10 +15,10 @@ run's full output is captured into generated_movies/batch_logs/<run>.log and
 every run is killed after --timeout seconds (default 1800).
 
 Usage:
-  uv run --with pygame generate_batch                  # interactive
-  uv run --with pygame generate_batch --seeds 7,8,9    # skip the prompt
-  uv run --with pygame generate_batch --seeds 7,8 --duration 10
-  uv run --with pygame generate_batch --generators tracking,fieldmap
+  uv run --extra stim generate_batch                  # interactive
+  uv run --extra stim generate_batch --seeds 7,8,9    # skip the prompt
+  uv run --extra stim generate_batch --seeds 7,8 --duration 10
+  uv run --extra stim generate_batch --generators tracking,fieldmap
 """
 
 import argparse

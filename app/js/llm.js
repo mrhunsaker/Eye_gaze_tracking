@@ -5,9 +5,43 @@ const Llm = {
     if (!this._envConfigPromise) {
       this._envConfigPromise = fetch("/env.json", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : {}))
-        .catch(() => ({}));
+        .then((env) => { this._env = env; return env; })
+        .catch(() => { this._env = {}; return this._env; });
     }
     return this._envConfigPromise;
+  },
+
+  // Synchronous check for a server-side .env key (the cache is filled by
+  // applyEnvPrefill on page load, before any run button can be clicked).
+  envHasKey(providerName) {
+    if (!this._env && this._envPromise) return false;
+    return !!(this._env && this._env[String(providerName).toUpperCase() + "_API_KEY"]);
+  },
+
+  async envKeyAvailable(providerName) {
+    const env = await this.loadEnvConfig();
+    return !!(env[String(providerName).toUpperCase() + "_API_KEY"]);
+  },
+
+  // Route a call/probe through the local server's /llm endpoint, which
+  // injects the .env API key server-side so the key never reaches the page.
+  // Returns null when no local server is available, so callers can fall back
+  // to the direct browser call with a manually entered key.
+  async _proxy(payload) {
+    let res;
+    try {
+      res = await fetch("/llm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    } catch (e) {
+      return null;
+    }
+    if (res.status === 404) return null;
+    const j = await res.json().catch(() => null);
+    if (!j) return { ok: false, error: `Local /llm proxy returned HTTP ${res.status}` };
+    return j;
   },
 
   async applyEnvPrefill({ provider, keyInput, modelInput, statusEl }) {
@@ -15,10 +49,11 @@ const Llm = {
     const p = provider.value.toUpperCase();
     const envKey = env[p + "_API_KEY"];
     const envModel = env[p + "_MODEL"];
-    if (envKey && !keyInput.value) keyInput.value = envKey;
     if (envModel) modelInput.value = envModel;
     if (statusEl && (envKey || envModel)) {
-      statusEl.textContent = "Configured from local .env — manual entry still overrides.";
+      statusEl.textContent = envKey
+        ? "Configured from the local .env — the API key stays on the server. Pasting a key here overrides it."
+        : "Model preconfigured from local .env — manual entry still overrides.";
       statusEl.className = "status ok";
     }
   },
@@ -38,6 +73,11 @@ const Llm = {
       label: "OpenRouter (Kimi)",
       defaultModel: "moonshotai/kimi-vl-a3b-thinking",
       async call({ key, model, prompt, imageBase64, mime }) {
+        const proxied = await Llm._proxy({ op: "call", provider: "openrouter", model, prompt, image_base64: imageBase64, mime, key: key || null });
+        if (proxied) {
+          if (proxied.ok) return proxied.text;
+          throw new Error(`OpenRouter: ${proxied.error}`);
+        }
         const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
           headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
@@ -57,7 +97,9 @@ const Llm = {
         const j = await r.json();
         return j.choices[0].message.content;
       },
-      async probe({ key }) {
+      async probe({ key, model }) {
+        const proxied = await Llm._proxy({ op: "probe", provider: "openrouter", key: key || null, model });
+        if (proxied) return proxied;
         try {
           return await Llm._probeModels("https://openrouter.ai/api/v1/models", { "Authorization": "Bearer " + key });
         } catch (e) {
@@ -70,6 +112,11 @@ const Llm = {
       defaultModel: "qwen2.5vl:latest",
       keyOptional: true,
       async call({ key, model, prompt, imageBase64, mime }) {
+        const proxied = await Llm._proxy({ op: "call", provider: "ollama", model, prompt, image_base64: imageBase64, mime, key: key || null });
+        if (proxied) {
+          if (proxied.ok) return proxied.text;
+          throw new Error(`Ollama: ${proxied.error}`);
+        }
         const env = await Llm.loadEnvConfig();
         const base = (env.OLLAMA_BASE_URL || "http://localhost:11434/v1").replace(/\/+$/, "");
         const nativeBase = base.replace(/\/v1$/, "");
@@ -138,6 +185,8 @@ const Llm = {
         return text;
       },
       async probe({ key, model }) {
+        const proxied = await Llm._proxy({ op: "probe", provider: "ollama", key: key || null, model });
+        if (proxied) return proxied;
         const env = await Llm.loadEnvConfig();
         const base = (env.OLLAMA_BASE_URL || "http://localhost:11434/v1").replace(/\/+$/, "");
         const headers = {};
@@ -158,6 +207,11 @@ const Llm = {
       label: "OpenAI (ChatGPT)",
       defaultModel: "gpt-4o-mini",
       async call({ key, model, prompt, imageBase64, mime }) {
+        const proxied = await Llm._proxy({ op: "call", provider: "openai", model, prompt, image_base64: imageBase64, mime, key: key || null });
+        if (proxied) {
+          if (proxied.ok) return proxied.text;
+          throw new Error(`OpenAI: ${proxied.error}`);
+        }
         const r = await fetch("https://api.openai.com/v1/chat/completions", {
           method: "POST",
           headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
@@ -177,7 +231,9 @@ const Llm = {
         const j = await r.json();
         return j.choices[0].message.content;
       },
-      async probe({ key }) {
+      async probe({ key, model }) {
+        const proxied = await Llm._proxy({ op: "probe", provider: "openai", key: key || null, model });
+        if (proxied) return proxied;
         try {
           return await Llm._probeModels("https://api.openai.com/v1/models", { "Authorization": "Bearer " + key });
         } catch (e) {
@@ -189,6 +245,11 @@ const Llm = {
       label: "Anthropic (Claude)",
       defaultModel: "claude-3-5-sonnet-latest",
       async call({ key, model, prompt, imageBase64, mime }) {
+        const proxied = await Llm._proxy({ op: "call", provider: "anthropic", model, prompt, image_base64: imageBase64, mime, key: key || null });
+        if (proxied) {
+          if (proxied.ok) return proxied.text;
+          throw new Error(`Anthropic: ${proxied.error}`);
+        }
         const r = await fetch("https://api.anthropic.com/v1/messages", {
           method: "POST",
           headers: {
@@ -213,7 +274,9 @@ const Llm = {
         const j = await r.json();
         return j.content.map((c) => c.text || "").join("");
       },
-      async probe({ key }) {
+      async probe({ key, model }) {
+        const proxied = await Llm._proxy({ op: "probe", provider: "anthropic", key: key || null, model });
+        if (proxied) return proxied;
         try {
           return await Llm._probeModels("https://api.anthropic.com/v1/models", { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" });
         } catch (e) {
@@ -225,6 +288,11 @@ const Llm = {
       label: "Google (Gemini)",
       defaultModel: "gemini-2.0-flash",
       async call({ key, model, prompt, imageBase64, mime }) {
+        const proxied = await Llm._proxy({ op: "call", provider: "gemini", model, prompt, image_base64: imageBase64, mime, key: key || null });
+        if (proxied) {
+          if (proxied.ok) return proxied.text;
+          throw new Error(`Gemini: ${proxied.error}`);
+        }
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -243,7 +311,9 @@ const Llm = {
         const parts = j.candidates?.[0]?.content?.parts || [];
         return parts.map((p) => p.text || "").join("");
       },
-      async probe({ key }) {
+      async probe({ key, model }) {
+        const proxied = await Llm._proxy({ op: "probe", provider: "gemini", key: key || null, model });
+        if (proxied) return proxied;
         try {
           return await Llm._probeModels(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
         } catch (e) {
