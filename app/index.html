@@ -55,6 +55,7 @@
     <div class="row" style="margin-top:10px">
       <button id="startSessionBtn" disabled>Calibrate (optional)</button>
       <button id="recordPlayBtn" class="secondary" disabled>Record &amp; play video</button>
+      <button id="recheckBtn" class="secondary" disabled>Recheck calibration</button>
       <label class="field" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="muteVideo"> Mute video audio</label>
       <button id="stopBtn" class="danger" disabled>Stop now</button>
     </div>
@@ -105,6 +106,8 @@ let liveScanRunning = false;
 let liveScanActive = false;
 let sessionCancelled = false;
 let lastCalibration = null;
+let lastFit = null;
+const CAL_WARN_RESIDUAL = 0.10, CAL_DRIFT_GOOD = 0.06, CAL_DRIFT_WARN = 0.12;
 let screenStream = null;
 let screenRecorder = null;
 let screenChunks = [];
@@ -242,6 +245,7 @@ function startLiveFeatureScan() {
 async function runCalibration() {
   calibrating = true;
   currentCalPoint = -1;
+  calSamples = calSamples.filter((s) => s.point !== 99);
   calSamples = [];
   try {
     try {
@@ -282,7 +286,17 @@ async function runCalibration() {
       status($("sessionStatus"), "Calibration could not be fitted. Continuing uncalibrated.", "warn");
       return null;
     }
-    return { method: "affine", points: good, meanResidual: fit.residual };
+    const perPoint = good.map((p) => {
+      const s = fit.toScreen({ exR: p.exR, eyR: p.eyR, exL: p.exL, eyL: p.eyL, yaw: p.yaw, pitch: p.pitch });
+      return Math.hypot(s.x - p.x, s.y - p.y);
+    });
+    lastFit = fit;
+    const worstIdx = perPoint.indexOf(Math.max(...perPoint));
+    return {
+      method: "affine", points: good, meanResidual: fit.residual,
+      perPointResiduals: perPoint,
+      worstPoint: { x: good[worstIdx].x, y: good[worstIdx].y, residual: perPoint[worstIdx] },
+    };
   } finally {
     calDot.style.display = "none";
     currentCalPoint = -1;
@@ -411,18 +425,67 @@ $("startSessionBtn").addEventListener("click", async () => {
     const cal = await runCalibration();
     lastCalibration = cal;
     if (sessionCancelled) return;
-    status(
-      $("sessionStatus"),
-      cal
-        ? `Calibration fitted (mean error ${(cal.meanResidual * 100).toFixed(1)}% of screen) — click “Record & play video”.`
-        : "Calibration weak/absent — gaze will be coarse. Click “Record & play video” to start anyway.",
-      cal ? "ok" : "warn"
-    );
+    $("recheckBtn").disabled = !lastFit;
+    if (!cal) {
+      status($("sessionStatus"), "Calibration weak/absent — gaze will be coarse. Click “Record & play video” to start anyway.", "warn");
+    } else if (cal.meanResidual > CAL_WARN_RESIDUAL) {
+      status($("sessionStatus"),
+        `Calibration quality is poor (mean error ${(cal.meanResidual * 100).toFixed(1)}% of screen — over ${(CAL_WARN_RESIDUAL * 100).toFixed(0)}%).`
+        + ` Check lighting and that the student's whole face is in frame, then click “Calibrate (optional)” again before recording. You can also continue, but gaze will be coarse.`,
+        "warn");
+    } else {
+      const worst = cal.worstPoint;
+      status($("sessionStatus"),
+        `Calibration fitted (mean error ${(cal.meanResidual * 100).toFixed(1)}% of screen`
+        + (worst && worst.residual > CAL_WARN_RESIDUAL
+          ? `, worst point ${(worst.residual * 100).toFixed(1)}% near the ${worst.y < 0.5 ? "top" : "bottom"}-${worst.x < 0.5 ? "left" : "right"} corner`
+          : "")
+        + `) — click “Record & play video”. Use “Recheck calibration” any time before or between recordings.`,
+        "ok");
+    }
   } else {
     status($("sessionStatus"), "Ready — head movement is fine. Click “Record & play video”.", "ok");
   }
   $("recordPlayBtn").disabled = false;
   $("stopBtn").disabled = true;
+});
+
+$("recheckBtn").addEventListener("click", async () => {
+  if (!lastFit) return;
+  $("recheckBtn").disabled = true;
+  calibrating = true;
+  calSamples = [];
+  startLiveFeatureScan();
+  $("camPip").style.display = "none";
+  calDot.style.left = "50%";
+  calDot.style.top = "50%";
+  calDot.style.display = "block";
+  status($("sessionStatus"), "Drift check — look straight at the dot for 2 seconds…");
+  try {
+    await sleep(2200);
+    const rows = calSamples.filter((s) => s.point === 99);
+    const pick = (k) => G.median(rows.map((r) => r[k]));
+    if (rows.length < 5) {
+      status($("sessionStatus"), "Drift check could not see the eyes clearly — check the camera view and try again.", "warn");
+      return;
+    }
+    const pred = lastFit.toScreen({ exR: pick("exR"), eyR: pick("eyR"), exL: pick("exL"), eyL: pick("eyL"), yaw: pick("yaw"), pitch: pick("pitch") });
+    const drift = Math.hypot(pred.x - 0.5, pred.y - 0.5);
+    if (drift < CAL_DRIFT_GOOD) {
+      status($("sessionStatus"), `Drift check passed — predicted gaze is ${(drift * 100).toFixed(1)}% of screen from the target. Calibration still accurate.`, "ok");
+    } else if (drift < CAL_DRIFT_WARN) {
+      status($("sessionStatus"), `Drift is noticeable (${(drift * 100).toFixed(1)}% of screen off target) — acceptable, but recalibrate before an important session.`, "warn");
+    } else {
+      status($("sessionStatus"), `Drift is large (${(drift * 100).toFixed(1)}% of screen off target) — the student moved or lighting changed. Click “Calibrate (optional)” again before recording.`, "warn");
+    }
+  } finally {
+    currentCalPoint = -1;
+    liveScanActive = false;
+    calibrating = false;
+    calDot.style.display = "none";
+    $("camPip").style.display = "";
+    $("recheckBtn").disabled = false;
+  }
 });
 
 $("recordPlayBtn").addEventListener("click", async () => {
