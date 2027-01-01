@@ -100,7 +100,7 @@ SEED = _cfg("STIM_TRACK_SEED", 7, int)
 OUT_PREFIX = _cfg("STIM_TRACK_OUTPUT_PREFIX", "tracking_grid")
 STIM_OUT_DIR = Path(_cfg(
     "EYEGAZE_STIM_DIR",
-    str(Path.home() / "Documents" / "eye-gaze-tracking" / "stimulus-videos"),
+    str(SCRIPT_DIR / "generated_movies"),
 )).expanduser()
 CRF = _cfg("STIM_CRF", 18, int)
 FFMPEG_PRESET = _cfg("STIM_PRESET", "medium")
@@ -222,7 +222,7 @@ def main():
     total_steps = int(math.ceil(duration_s / step_s))
     path = build_path(total_steps + 1, seed)
 
-    out_dir = _out_root() / "stimtrack"
+    out_dir = STIM_OUT_DIR / "stimtrack"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_uid = _uuid7_hex()
     out_mp4 = str(out_dir / f"{OUT_PREFIX}_{args.color}_{duration_s:g}s_seed{seed}_{out_uid}.mp4")

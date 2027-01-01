@@ -35,6 +35,25 @@ Planned for v2026.12.16.
   `~/Documents/eye-gaze-tracking/stimulus-videos/`, subfolders `5circle/`, `stimtrack/`,
   `fieldmap/`) instead of `stim-generate/generated_movies/`, so the recorder page's
   **Open stimulus videos** button always opens the folder that holds them.
+- **Batch generation over seeds** — new `stim-generate/generate_batch.py`
+  (`uv run generate_batch`): asks for seeds (comma-separated, no spaces) and generates with
+  all three generators — the five-circle, tracking-grid, and field-map movies — writing
+  each into its own subfolder of the stimulus folder. `--seeds`, `--generators`, and
+  `--duration` skip the prompts; the script reports a per-run status and exits nonzero if
+  any run failed.
+- **Five-circle seed support** — `generate_stimulus.py` gains `--seed`/`STIM_SEED` (default
+  0 keeps the exact current arrangement): a nonzero seed jitters each circle's trajectory
+  phase for a different but coverage-checked arrangement, recorded in the JSON and the
+  file name (`seed<seed>`); it also gains a `--duration` flag like the other generators.
+- **Stimulus folder back in the repo** — generator outputs default to
+  `stim-generate/generated_movies/` again (`5circle/`, `stimtrack/`, `fieldmap/`
+  subfolders), so the recorder page's **Open stimulus videos** button opens the folder the
+  videos are actually generated into; `EYEGAZE_STIM_DIR` still moves them anywhere
+  (packaged apps without the repo layout fall back to the Documents folder), and the
+  button creates the folder on first use instead of erroring.
+- **Fix: tracking generator broken on startup** — `generate_tracking_stimulus.py` crashed
+  with a `NameError` (`_out_root` undefined, a leftover from the session-folder refactor)
+  on every run; it now uses the configured `EYEGAZE_STIM_DIR` output folder.
 - **Re-plotted animation + heatmap export** — the Anonymize page's last step gains
   **Export re-plotted animation + heatmap (WebM)**, producing
   `<label>.anonymized-refined-heatmap.webm`: the LLM-corrected re-plotted video with the

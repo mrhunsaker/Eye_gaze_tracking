@@ -39,9 +39,9 @@ colors/trajectories (<code>STIM_CIRCLES=red:perimeter_cw,…</code>), output pre
 encoding quality. Key default: circles are drawn at a <b>132 px diameter</b>
 (<code>STIM_RADIUS_PX=66</code>, 3× the original 44 px) so they are easy to see and to
 gaze-localize on a laptop webcam.</p>
-<h3>Outputs (written to <code>~/Documents/eye-gaze-tracking/stimulus-videos/5circle/</code>)</h3>
+<h3>Outputs (written to <code>stim-generate/generated_movies/5circle/</code>)</h3>
 <p>The stimulus folder is <code>EYEGAZE_STIM_DIR</code> in <code>.env</code> (default
-<code>~/Documents/eye-gaze-tracking/stimulus-videos/</code>) — the folder the recorder
+<code>stim-generate/generated_movies/</code> in a repo checkout) — the folder the recorder
 page's <b>Open stimulus videos</b> button opens. Every run appends a <b>UUIDv7</b>
 (<code>.hex</code> form, no hyphens) before the
 extension, so batch generation never overwrites files or creates <code>(1)</code> copies.
@@ -90,7 +90,7 @@ uv run --with pygame generate_tracking_stimulus --color blue --step-duration 0.5
 generator, plus <code>STIM_TRACK_RADIUS_PX</code> (target circle size, default 36 px) and
 <code>STIM_TRACK_OUTPUT_PREFIX</code>.</p>
 <h3>Outputs</h3>
-<p>Written to <code>~/Documents/eye-gaze-tracking/stimulus-videos/stimtrack/</code> (the
+<p>Written to <code>stim-generate/generated_movies/stimtrack/</code> (the
 <code>EYEGAZE_STIM_DIR</code> folder), with the same
 UUIDv7 naming as the five-circle generator plus the path <code>seed&lt;n&gt;</code> in the
 name (JSON matches the video name except the extension):</p>
@@ -146,7 +146,7 @@ Field-map-specific extras in <code>.env.template</code>: <code>STIM_FMAP_BLINK_H
 <code>STIM_FMAP_RADIUS_PX</code> (grid circle size, default 36 px), and
 <code>STIM_FMAP_OUTPUT_PREFIX</code>.</p>
 <h3>Outputs</h3>
-<p>Written to <code>~/Documents/eye-gaze-tracking/stimulus-videos/fieldmap/</code> (the
+<p>Written to <code>stim-generate/generated_movies/fieldmap/</code> (the
 <code>EYEGAZE_STIM_DIR</code> folder), with the same UUIDv7
 naming as the other generators plus the plan <code>seed&lt;n&gt;</code> in the name (JSON
 matches the video name except the extension):</p>
@@ -171,6 +171,22 @@ location — the raw material for blind-spot plotting.</li>
 <tr><td>Ground truth</td><td>All 5 circles at 0.25 s bins</td><td>The one colored target at 0.25 s bins</td><td>Every flash event (cell, x/y, color, onset/offset) + 0.25 s bins</td></tr>
 <tr><td>Fusion scoring</td><td>Per-object tracking, re-appearance events</td><td>Did the student look at the target cell; follow latency between jumps</td><td>Gaze on each flashed circle during its window, per screen zone</td></tr>
 </table>
+</div>
+
+<div class="card">
+<h2>Section 4 — Batch generation over seeds (generate_batch.py)</h2>
+<p>One command to generate with <b>all three generators for a range of seeds</b>: it asks
+for <b>seeds (comma-separated, no spaces — e.g. <code>7,8,9</code>)</b>, then runs the
+tracking-grid and field-map generators once per seed and the five-circle generator with
+each seed's trajectory-phase jitter. Every video lands in its generator's own subfolder of
+<code>stim-generate/generated_movies/</code> (<code>5circle/</code>, <code>stimtrack/</code>,
+<code>fieldmap/</code>) — the same folder the recorder page's <b>Open stimulus videos</b>
+button opens. Same seed → same videos (each run still gets a unique UUIDv7 suffix);
+the script reports a per-run status line and exits nonzero if any run failed.</p>
+<pre><code>uv run --with pygame generate_batch                  # interactive: asks for the seeds
+uv run --with pygame generate_batch --seeds 7,8,9    # skip the prompt
+uv run --with pygame generate_batch --seeds 7,8 --duration 10
+uv run --with pygame generate_batch --generators tracking,fieldmap</code></pre>
 </div>
 
 </main>

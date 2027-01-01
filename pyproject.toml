@@ -15,6 +15,7 @@ serve = "serve:main"
 generate_stimulus = "generate_stimulus:main"
 generate_tracking_stimulus = "generate_tracking_stimulus:main"
 field_map = "field_map:main"
+generate_batch = "generate_batch:main"
 
 [dependency-groups]
 build = ["pyinstaller>=6.10"]
@@ -26,4 +27,5 @@ include = [
     "generate_stimulus.py",
     "generate_tracking_stimulus.py",
     "field_map.py",
+    "generate_batch.py",
 ]
