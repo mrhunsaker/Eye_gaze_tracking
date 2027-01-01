@@ -3,6 +3,11 @@ window.Sessions = (function () {
 
   let cfgPromise = null;
 
+  // Offline cache: register the service worker (localhost only, after first load).
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator && location.hostname === "127.0.0.1") {
+    try { navigator.serviceWorker.register("sw.js").catch(() => {}); } catch (e) { /* ignore */ }
+  }
+
   const pad = (n, w) => String(n).padStart(w, "0");
 
   function stamp() {
