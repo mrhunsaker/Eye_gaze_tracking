@@ -214,3 +214,95 @@ def test_llm_proxy_rejects_bad_json(server):
     status, body = request(httpd.server_address[1], "POST", "/llm",
                            headers=headers, body=b"notjson")
     assert status == 400
+
+
+def _mk_session(data_dir, name, label=None, with_calib=True):
+    folder = data_dir / name
+    folder.mkdir(parents=True, exist_ok=True)
+    session = {"schema": 1, "app": "eye-gaze-study", "label": label or name,
+               "session_dir": name, "created": "2026-01-01T00:00:00Z"}
+    (folder / (name + ".session.json")).write_text(json.dumps(session), encoding="utf-8")
+    if with_calib:
+        (folder / (name + ".calibration.json")).write_text(
+            json.dumps({"method": "affine", "meanResidual": 0.03}), encoding="utf-8")
+    (folder / (name + ".webm")).write_bytes(b"\x00\x01")
+    (folder / "consensus.gaze.csv").write_text("t,x,y\n", encoding="utf-8")
+    return folder
+
+
+def test_sessions_lists_metadata_and_files(server):
+    httpd, data_dir = server
+    _mk_session(data_dir, "stu_20260101T000000000000", label="stu_20260101T000000000000")
+    _mk_session(data_dir, "stu_20260102T000000000000")
+    (data_dir / "not-a-session.txt").write_text("x", encoding="utf-8")
+    status, body = request(httpd.server_address[1], "GET", "/sessions",
+                           headers={"Host": "127.0.0.1"})
+    assert status == 200
+    payload = json.loads(body)
+    assert payload["ok"] is True
+    names = [s["name"] for s in payload["sessions"]]
+    assert "stu_20260101T000000000000" in names and "stu_20260102T000000000000" in names
+    first = payload["sessions"][0]
+    assert first["session"]["app"] == "eye-gaze-study"
+    assert first["calibration"]["meanResidual"] == 0.03
+    assert first["name"] + ".webm" in first["files"]
+    assert "consensus.gaze.csv" in first["files"]
+
+
+def test_sessions_loopback_only(server):
+    httpd, _ = server
+    status, _ = request(httpd.server_address[1], "GET", "/sessions",
+                        headers={"Host": "rebound.example.com"})
+    assert status == 403
+
+
+def test_session_file_serves_json_and_csv(server):
+    httpd, data_dir = server
+    _mk_session(data_dir, "sA")
+    port = httpd.server_address[1]
+    status, body = request(port, "GET",
+                           "/session-file?session=sA&name=sA.session.json",
+                           headers={"Host": "127.0.0.1"})
+    assert status == 200
+    assert json.loads(body)["label"] == "sA"
+    status, body = request(port, "GET",
+                           "/session-file?session=sA&name=consensus.gaze.csv",
+                           headers={"Host": "127.0.0.1"})
+    assert status == 200 and body.startswith(b"t,x,y")
+
+
+def test_session_file_rejects_traversal_and_missing(server):
+    httpd, _ = server
+    port = httpd.server_address[1]
+    for path in ("/session-file?session=sA&name=..%2F..%2Fsecret.txt",
+                 "/session-file?session=sA&name=nope.txt",
+                 "/session-file?session=&name=x"):
+        status, _ = request(port, "GET", path, headers={"Host": "127.0.0.1"})
+        assert status == 404, path
+
+
+def test_session_delete_removes_folder(server):
+    httpd, data_dir = server
+    _mk_session(data_dir, "gone")
+    headers = {"Host": "127.0.0.1", "X-EyeGaze-Save": "1"}
+    status, body = request(httpd.server_address[1], "POST", "/session-delete?session=gone",
+                           headers=headers)
+    assert status == 200
+    assert json.loads(body)["ok"] is True
+    assert not (data_dir / "gone").exists()
+    status, _ = request(httpd.server_address[1], "POST", "/session-delete?session=gone",
+                        headers=headers)
+    assert status == 404
+
+
+def test_session_delete_requires_token_and_stays_inside_data(server):
+    httpd, data_dir = server
+    _mk_session(data_dir, "keepme")
+    port = httpd.server_address[1]
+    status, _ = request(port, "POST", "/session-delete?session=keepme",
+                        headers={"Host": "127.0.0.1"})
+    assert status == 403
+    headers = {"Host": "127.0.0.1", "X-EyeGaze-Save": "1"}
+    status, _ = request(port, "POST", "/session-delete?session=..%2Fup", headers=headers)
+    assert status in (400, 404)
+    assert (data_dir / "keepme").exists()

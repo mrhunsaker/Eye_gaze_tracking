@@ -19,6 +19,7 @@
   <a href="anonymize.html">3 · Anonymize</a>
   <a href="refine.html">4 · Refine (LLM)</a>
   <a href="fusion.html">5 · Stimulus fusion</a>
+  <a href="progress.html">6 · Students &amp; progress</a>
 </nav>
 
 <main>
@@ -35,6 +36,13 @@
         <input type="file" id="sessionFiles" multiple accept="video/webm,video/*,.json">
       </label>
       <button id="addBtn" class="secondary">Add</button>
+    </div>
+    <div class="row" id="serverLoadRow">
+      <label class="field">Load from this laptop <span class="hint">(sessions saved by the recorder; no file digging needed)</span>
+        <select id="serverSessions" multiple size="4" style="min-width:320px"></select>
+      </label>
+      <button id="serverLoadBtn" class="secondary">Load selected</button>
+      <button id="serverReloadBtn" class="secondary">Refresh list</button>
     </div>
     <p class="status" aria-live="polite" id="loadStatus"></p>
     <table class="results" id="sessionTable" style="margin-top:10px">
@@ -205,6 +213,71 @@ $("folderPick").addEventListener("change", () => {
   const calibNote = res.calibs.length ? ` ${res.calibs.length} calibration file(s) matched by name.` : "";
   const jsonNote = res.sessionJsons.length ? "" : " No .session.json found — gaze will be uncalibrated unless a .calibration.json matched.";
   status($("loadStatus"), `Folder loaded: ${res.webms.length} recording(s), ${n} session entr${n === 1 ? "y" : "ies"} added.${calibNote}${jsonNote}`, "ok");
+});
+
+// ---- Load sessions saved on this laptop (via the local server) ----
+const LOADABLE = /\.(webm|mkv|mp4|json)$/i;
+
+async function refreshServerSessions() {
+  const sel = $("serverSessions");
+  sel.innerHTML = "";
+  try {
+    const res = await fetch("/sessions", { cache: "no-store" });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || "server error");
+    for (const ses of j.sessions || []) {
+      if (!ses.files.some((f) => /\.webm$/i.test(f))) continue;
+      const opt = document.createElement("option");
+      opt.value = ses.name;
+      opt.textContent = ses.name + (ses.files.some((f) => /consensus\.gaze\.csv/i.test(f)) ? "  · analyzed" : "");
+      sel.appendChild(opt);
+    }
+    if (!(j.sessions || []).length) {
+      const opt = document.createElement("option");
+      opt.disabled = true;
+      opt.textContent = "No saved sessions found yet";
+      sel.appendChild(opt);
+    }
+  } catch (e) {
+    $("serverLoadRow").style.display = "none";
+  }
+}
+
+async function loadServerSessions(names) {
+  let added = 0;
+  for (const name of names) {
+    const res = await fetch("/sessions", { cache: "no-store" });
+    const j = await res.json();
+    const ses = (j.sessions || []).find((s) => s.name === name);
+    if (!ses) continue;
+    const wanted = ses.files.filter((f) => LOADABLE.test(f)
+      && !/\.stimulus\.webm$|\.anonymized/i.test(f)
+      && !/landmarks|review|timeline|stimuli-gaze|gaze-object/i.test(f));
+    const files = [];
+    for (const fname of wanted) {
+      try {
+        const fr = await fetch("/session-file?session=" + encodeURIComponent(name)
+          + "&name=" + encodeURIComponent(fname), { cache: "no-store" });
+        if (!fr.ok) continue;
+        const blob = await fr.blob();
+        files.push(new File([blob], fname, { type: blob.type || "application/octet-stream" }));
+      } catch (e) { /* skip this file */ }
+    }
+    if (!files.length) continue;
+    const r = addFiles(files);
+    if (r && r.added.length) added += r.added.length;
+  }
+  renderSessions();
+  status($("loadStatus"), added
+    ? `Loaded ${added} session${added === 1 ? "" : "s"} from this laptop — click “Run analysis” (it processes every loaded session in one batch).`
+    : "Nothing loaded — the selected sessions had no loadable files.", added ? "ok" : "warn");
+}
+
+$("serverReloadBtn").addEventListener("click", refreshServerSessions);
+$("serverLoadBtn").addEventListener("click", () => {
+  const names = [...$("serverSessions").selectedOptions].map((o) => o.value);
+  if (!names.length) return status($("loadStatus"), "Select one or more sessions from the list first.", "warn");
+  loadServerSessions(names);
 });
 
 $("addBtn").addEventListener("click", () => {
@@ -450,6 +523,12 @@ $("vlmProvider").addEventListener("change", () => {
   const saved = localStorage.getItem("gaze-llm-" + $("vlmProvider").value);
   if (saved) $("vlmKey").value = saved;
   Llm.applyEnvPrefill({ provider: $("vlmProvider"), keyInput: $("vlmKey"), modelInput: $("vlmModel"), statusEl: $("runStatus") });
+
+refreshServerSessions();
+{
+  const loadName = new URLSearchParams(location.search).get("load");
+  if (loadName) loadServerSessions([loadName]);
+}
 });
 $("vlmModel").value = Llm.PROVIDERS["openrouter"].defaultModel;
 Llm.applyEnvPrefill({ provider: $("vlmProvider"), keyInput: $("vlmKey"), modelInput: $("vlmModel"), statusEl: $("runStatus") });

@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eye Gaze Study — Students &amp; Progress</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+  .stu-block { border:1px solid #ddd; border-radius:8px; padding:12px 14px; margin:10px 0; }
+  .stu-head { display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+  .stu-head h3 { margin:0; }
+  .stu-meta { color:#555; font-size:0.9em; }
+  .stu-actions { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
+  table.ses { width:100%; border-collapse:collapse; margin-top:10px; font-size:0.92em; }
+  table.ses th, table.ses td { border:1px solid #e2e2e2; padding:5px 8px; text-align:left; }
+  table.ses th { background:#f5f5f7; }
+  .metric-good { color:#177a3d; font-weight:600; }
+  .metric-warn { color:#a15c00; font-weight:600; }
+  .charts { display:flex; gap:18px; flex-wrap:wrap; margin-top:10px; }
+  .charts canvas { border:1px solid #eee; border-radius:6px; max-width:100%; }
+  #reportArea { display:none; }
+  @media print {
+    body > header, nav.tabs, .no-print { display:none !important; }
+    .stu-block, #reportArea { border:none; page-break-inside:avoid; }
+    #reportArea { display:block !important; }
+    .charts canvas { max-width:90mm; }
+  }
+</style>
+</head>
+<body>
+<header class="site">
+  <h1>Eye Gaze Study — Students &amp; Progress</h1>
+  <p>Every saved session on this laptop, grouped by student: coverage trends, blind spots, and a printable report. Everything stays on this machine.</p>
+</header>
+<nav class="tabs">
+  <a href="index.html">1 · Record</a>
+  <a href="analyze.html">2 · Analyze gaze</a>
+  <a href="anonymize.html">3 · Anonymize</a>
+  <a href="refine.html">4 · Refine (LLM)</a>
+  <a href="fusion.html">5 · Stimulus fusion</a>
+  <a href="progress.html" class="active">6 · Students &amp; progress</a>
+</nav>
+
+<main>
+  <section class="card">
+    <h2>Sessions on this laptop</h2>
+    <p class="hint">Reads every session folder from <code id="baseDir">the data folder</code>. A session appears once it has been analyzed (its gaze CSV exists); the metrics below come from the best available gaze track (consensus when the refine step ran, original otherwise).</p>
+    <div class="row no-print">
+      <button id="refreshBtn" class="secondary">Refresh</button>
+      <button id="classCsvBtn" class="secondary" disabled>Export class summary CSV</button>
+      <span id="statusLine" class="hint" role="status"></span>
+    </div>
+    <div id="studentsList" aria-live="polite">Loading…</div>
+  </section>
+
+  <section class="card" id="reportArea">
+    <h2 id="reportTitle">Report</h2>
+    <div id="reportBody"></div>
+    <p class="hint no-print">Use the browser's Print → “Save as PDF” to keep or share this report. It contains no face imagery — only numbers and plots.</p>
+  </section>
+</main>
+
+<script src="js/sessions.js"></script>
+<script src="js/progress.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const S = window.Students;
+
+  let model = [];   // [{student, sessions: [{name, rows, grid, metrics...}]}]
+
+  function setStatus(msg, warn) {
+    $("statusLine").textContent = msg || "";
+    $("statusLine").style.color = warn ? "#a15c00" : "";
+  }
+
+  async function loadSessions() {
+    setStatus("Loading sessions…");
+    try {
+      const res = await fetch("/sessions", { cache: "no-store" });
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.error || "server error");
+      $("baseDir").textContent = j.base;
+      return j.sessions || [];
+    } catch (e) {
+      setStatus("Could not read the session folder — is the local server (uv run serve.py) running? " + e.message, true);
+      return [];
+    }
+  }
+
+  function hasFile(ses, re) { return ses.files.some((f) => re.test(f)); }
+
+  async function buildModel(sessions) {
+    const byStudent = new Map();
+    for (const ses of sessions) {
+      const consensusName = ["consensus.gaze.csv"];
+      const original = ses.files.find((f) => /^[^/]*\.gaze\.csv$/i.test(f) && !/consensus/.test(f));
+      const trackName = hasFile(ses, /^consensus\.gaze\.csv$/i) ? "consensus.gaze.csv" : original;
+      const entry = {
+        name: ses.name,
+        files: ses.files,
+        hasRecording: hasFile(ses, /\.webm$/i),
+        hasConsensus: hasFile(ses, /^consensus\.gaze\.csv$/i),
+        hasFixations: hasFile(ses, /\.fixations\.csv$/i),
+        residual: ses.calibration && Number.isFinite(ses.calibration.meanResidual)
+          ? ses.calibration.meanResidual : null,
+        date: S.sessionDate(ses.name),
+        rows: null, grid: null,
+      };
+      if (trackName) {
+        entry.trackName = trackName;
+        entry.rows = await S.fetchCsv(ses.name, trackName);
+      }
+      if (entry.rows && entry.rows.length) {
+        entry.grid = S.consensusGrid(entry.rows);
+        entry.coverage = S.coveragePct(entry.grid);
+        entry.regions = S.blindSpotRegions12x8(entry.grid);
+        entry.regionNames = entry.regions.flatMap((cells) => S.regionLabels(cells));
+        entry.points = entry.rows.filter((r) => r.face).length;
+      }
+      const student = S.studentOf(ses.name);
+      if (!byStudent.has(student)) byStudent.set(student, []);
+      byStudent.get(student).push(entry);
+    }
+    for (const list of byStudent.values()) {
+      list.sort((a, b) => a.name.localeCompare(b.name));
+    }
+    return [...byStudent.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([student, list]) => ({ student, sessions: list }));
+  }
+
+  function covClass(cov) {
+    if (cov == null) return "";
+    return cov >= 90 ? "metric-good" : cov >= 70 ? "" : "metric-warn";
+  }
+
+  function renderStudents() {
+    const holder = $("studentsList");
+    holder.innerHTML = "";
+    if (!model.length) {
+      holder.innerHTML = '<p class="hint">No sessions found yet. Record and analyze a session first — it will appear here automatically.</p>';
+      $("classCsvBtn").disabled = true;
+      return;
+    }
+    $("classCsvBtn").disabled = false;
+    for (const group of model) {
+      const block = document.createElement("div");
+      block.className = "stu-block";
+      block.dataset.student = group.student;
+
+      const head = document.createElement("div");
+      head.className = "stu-head";
+      const n = group.sessions.length;
+      head.innerHTML = `<h3>${escapeHtml(group.student)}</h3>`
+        + `<span class="stu-meta">${n} session${n === 1 ? "" : "s"} · ${group.sessions[0].date || "unknown date"} → ${group.sessions[n - 1].date || ""}</span>`;
+      const actions = document.createElement("div");
+      actions.className = "stu-actions no-print";
+      actions.innerHTML = `<button class="secondary" data-act="report">Printable report</button>`
+        + `<button class="secondary" data-act="folder">Open folder</button>`
+        + `<button class="secondary" data-act="delete">Delete all…</button>`;
+      head.appendChild(actions);
+      block.appendChild(head);
+
+      const table = document.createElement("table");
+      table.className = "ses";
+      table.innerHTML = `<thead><tr><th>Session</th><th>Gaze track</th><th>Calibration error</th>`
+        + `<th>Coverage</th><th>Empty cells</th><th>Blind-spot regions</th><th class="no-print">Actions</th></tr></thead>`;
+      const tbody = document.createElement("tbody");
+      for (const ses of group.sessions) {
+        const tr = document.createElement("tr");
+        const cov = ses.coverage != null ? ses.coverage + "% (" + ses.points + " pts)" : "—";
+        const emptyCells = ses.grid ? 96 - ses.grid.filter((v) => v > 0).length : null;
+        const gaps = ses.grid ? S.blindSpotRegions12x8(ses.grid).length : null;
+        tr.innerHTML = `<td>${escapeHtml(ses.date || ses.name)}</td>`
+          + `<td>${ses.hasConsensus ? "consensus" : ses.rows ? "original" : "<em>not analyzed</em>"}</td>`
+          + `<td>${ses.residual != null ? (ses.residual * 100).toFixed(1) + "% of screen" : "—"}</td>`
+          + `<td class="${covClass(ses.coverage)}">${cov}</td>`
+          + `<td>${emptyCells != null ? emptyCells + " / 96" : "—"}</td>`
+          + `<td>${gaps != null ? gaps + (gaps ? " (" + ses.regionNames.slice(0, 3).join("; ") + (ses.regionNames.length > 3 ? "; …" : "") + ")" : "") : "—"}</td>`
+          + `<td class="no-print"><button class="secondary" data-act="open" data-name="${escapeHtml(ses.name)}">Open</button>`
+          + ` <button class="secondary" data-act="analyze" data-name="${escapeHtml(ses.name)}">Analyze</button>`
+          + ` <button class="secondary" data-act="del" data-name="${escapeHtml(ses.name)}">Delete</button></td>`;
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      block.appendChild(table);
+
+      const analyzed = group.sessions.filter((s) => s.coverage != null);
+      if (analyzed.length >= 2) {
+        const charts = document.createElement("div");
+        charts.className = "charts";
+        const c1 = document.createElement("canvas");
+        c1.width = 420; c1.height = 160; c1.setAttribute("role", "img");
+        c1.setAttribute("aria-label", "Coverage percent per session, as a line chart. "
+          + analyzed.map((s) => s.date + ": " + s.coverage + "%").join("; "));
+        S.drawTrend(c1, analyzed.map((s) => ({ v: s.coverage, label: (s.date || "").slice(0, 10) })),
+          { max: 100, unit: "%", label: "screen coverage per session" });
+        const c2 = document.createElement("canvas");
+        c2.width = 420; c2.height = 160; c2.setAttribute("role", "img");
+        c2.setAttribute("aria-label", "Empty grid cells per session, as a line chart. "
+          + analyzed.map((s) => s.date + ": " + (96 - s.grid.filter((v) => v > 0).length)).join("; "));
+        S.drawTrend(c2, analyzed.map((s) => {
+          const empty = 96 - s.grid.filter((v) => v > 0).length;
+          return { v: empty, label: (s.date || "").slice(0, 10) };
+        }), { max: 30, unit: "", label: "empty cells (of 96) per session" });
+        charts.appendChild(c1);
+        charts.appendChild(c2);
+        block.appendChild(charts);
+      }
+      holder.appendChild(block);
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (ch) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[ch]));
+  }
+
+  function interpretation(group) {
+    const analyzed = group.sessions.filter((s) => s.coverage != null);
+    if (!analyzed.length) return "No analyzed sessions yet — run the gaze analysis first.";
+    const first = analyzed[0], last = analyzed[analyzed.length - 1];
+    const lines = [];
+    lines.push(`${analyzed.length} analyzed session${analyzed.length === 1 ? "" : "s"} between ${first.date || first.name} and ${last.date || last.name}.`);
+    if (analyzed.length >= 2 && last.coverage != null && first.coverage != null) {
+      const d = last.coverage - first.coverage;
+      lines.push(d > 3 ? `Screen coverage improved from ${first.coverage}% to ${last.coverage}%.`
+        : d < -3 ? `Screen coverage decreased from ${first.coverage}% to ${last.coverage}%.`
+        : `Screen coverage stayed stable around ${last.coverage}%.`);
+    }
+    const worst = analyzed.reduce((a, b) => (b.coverage != null && (a == null || b.coverage < a.coverage) ? b : a), null);
+    if (worst && worst.regionNames && worst.regionNames.length) {
+      lines.push(`Lowest-coverage session (${worst.coverage}%) left these screen regions unvisited: ${worst.regionNames.join("; ")}.`);
+    }
+    const residuals = analyzed.filter((s) => s.residual != null);
+    if (residuals.length) {
+      const mean = residuals.reduce((acc, s) => acc + s.residual, 0) / residuals.length;
+      lines.push(`Mean calibration error across sessions: ${(mean * 100).toFixed(1)}% of screen`
+        + (mean > 0.08 ? " — consider re-running calibration before the next session." : "."));
+    }
+    return lines.join(" ");
+  }
+
+  function buildReport(group) {
+    $("reportTitle").textContent = "Screening report — " + group.student;
+    const parts = [];
+    parts.push(`<p>${escapeHtml(interpretation(group))}</p>`);
+    parts.push('<table class="ses"><thead><tr><th>Session</th><th>Track</th><th>Calibration</th><th>Coverage</th><th>Blind-spot regions</th></tr></thead><tbody>');
+    for (const ses of group.sessions) {
+      parts.push(`<tr><td>${escapeHtml(ses.date || ses.name)}</td>`
+        + `<td>${ses.hasConsensus ? "consensus" : ses.rows ? "original" : "—"}</td>`
+        + `<td>${ses.residual != null ? (ses.residual * 100).toFixed(1) + "%" : "—"}</td>`
+        + `<td>${ses.coverage != null ? ses.coverage + "%" : "—"}</td>`
+        + `<td>${ses.regionNames && ses.regionNames.length ? escapeHtml(ses.regionNames.join("; ")) : "none detected"}</td></tr>`);
+    }
+    parts.push("</tbody></table>");
+    const analyzed = group.sessions.filter((s) => s.coverage != null);
+    if (analyzed.length >= 2) {
+      const c = document.createElement("canvas");
+      c.width = 560; c.height = 200;
+      c.setAttribute("role", "img");
+      c.setAttribute("aria-label", "Coverage percent per session as a line chart");
+      S.drawTrend(c, analyzed.map((s) => ({ v: s.coverage, label: (s.date || "").slice(0, 10) })),
+        { max: 100, unit: "%", label: "screen coverage per session" });
+      parts.push('<div class="charts"></div>');
+    }
+    $("reportBody").innerHTML = parts.join("");
+    const chartsHolder = $("reportBody").querySelector(".charts");
+    if (chartsHolder) chartsHolder.appendChild(c);
+    $("reportArea").style.display = "";
+    $("reportArea").scrollIntoView({ behavior: "smooth" });
+  }
+
+  async function classCsv() {
+    const rows = [["student", "session_name", "date_utc", "gaze_track", "calibration_error_screen_pct",
+                   "coverage_pct", "gaze_points", "empty_cells_of_96", "blind_spot_regions", "region_names"]];
+    for (const group of model) {
+      for (const ses of group.sessions) {
+        rows.push([
+          group.student, ses.name, ses.date,
+          ses.hasConsensus ? "consensus" : ses.rows ? "original" : "",
+          ses.residual != null ? (ses.residual * 100).toFixed(2) : "",
+          ses.coverage != null ? ses.coverage : "",
+          ses.points != null ? ses.points : "",
+          ses.grid ? 96 - ses.grid.filter((v) => v > 0).length : "",
+          ses.regions ? ses.regions.length : "",
+          ses.regionNames ? ses.regionNames.join("; ") : "",
+        ]);
+      }
+    }
+    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const r = await window.Sessions.save("class-summary.csv", new Blob([csv], { type: "text/csv" }), "unsorted");
+    if (!r || !r.saved) setStatus("Class summary CSV was downloaded instead of saved (local server unavailable).", true);
+  }
+
+  async function deleteSession(name) {
+    if (!confirm("Delete the whole session folder " + name + "? This cannot be undone.")) return;
+    try {
+      const res = await fetch("/session-delete?session=" + encodeURIComponent(name), {
+        method: "POST",
+        headers: { "X-EyeGaze-Save": "1" },
+      });
+      const j = await res.json().catch(() => null);
+      if (res.ok && j && j.ok) {
+        setStatus("Deleted " + name);
+        await refresh();
+      } else {
+        setStatus("Delete failed: " + ((j && j.error) || res.status), true);
+      }
+    } catch (e) {
+      setStatus("Delete needs the local server — not available here.", true);
+    }
+  }
+
+  async function deleteStudent(group) {
+    if (!confirm(`Delete ALL ${group.sessions.length} session folder(s) for ${group.student}? This cannot be undone.`)) return;
+    for (const ses of group.sessions) {
+      await deleteSession(ses.name);
+    }
+  }
+
+  async function refresh() {
+    const sessions = await loadSessions();
+    model = await buildModel(sessions);
+    renderStudents();
+    if (model.length) setStatus(model.reduce((acc, g) => acc + g.sessions.length, 0) + " sessions for " + model.length + " student(s).");
+  }
+
+  $("refreshBtn").addEventListener("click", refresh);
+  $("classCsvBtn").addEventListener("click", classCsv);
+
+  $("studentsList").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const act = btn.dataset.act;
+    const block = e.target.closest(".stu-block");
+    const group = model.find((g) => g.student === (block && block.dataset.student));
+    if (act === "open" || act === "folder") {
+      window.Sessions.openFolder("session", btn.dataset.name || (group && group.student));
+    } else if (act === "analyze") {
+      location.href = "analyze.html?load=" + encodeURIComponent(btn.dataset.name);
+    } else if (act === "del") {
+      deleteSession(btn.dataset.name);
+    } else if (act === "report") {
+      if (group) buildReport(group);
+    } else if (act === "delete") {
+      if (group) deleteStudent(group);
+    }
+  });
+
+  (async () => {
+    if (window.Sessions.config) { try { await window.Sessions.config(); } catch (e) { } }
+    await refresh();
+    const load = new URLSearchParams(location.search).get("load");
+    if (load) {
+      setStatus("Session " + load + " — open the analyze page to work with it.", false);
+    }
+  })();
+})();
+</script>
+</body>
+</html>

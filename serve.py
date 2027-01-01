@@ -44,6 +44,7 @@ import http.server
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -385,6 +386,57 @@ def ensure_session_readme(folder):
         pass
 
 
+def list_sessions():
+    """Inventory of the data folder: one entry per session subfolder with its
+    .session.json metadata and the names of its files (the students page,
+    analyze page's server loader, and the progress page all read this)."""
+    base = data_dir()
+    sessions = []
+    if base.is_dir():
+        for child in sorted(base.iterdir()):
+            if not child.is_dir():
+                continue
+            entry = {"name": child.name, "files": [], "session": None, "calibration": None}
+            try:
+                entry["files"] = sorted(
+                    str(f.relative_to(child)) for f in child.rglob("*") if f.is_file()
+                )
+            except OSError:
+                pass
+            meta = next((f for f in child.glob("*.session.json")), None)
+            if meta:
+                try:
+                    entry["session"] = json.loads(meta.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    pass
+            calib = next((f for f in child.glob("*.calibration.json")), None)
+            if calib:
+                try:
+                    entry["calibration"] = json.loads(calib.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    pass
+            sessions.append(entry)
+    return sessions
+
+
+def session_file_path(session_name, file_name):
+    """Resolve one file inside one session folder, or None when the names do
+    not resolve to a real file directly under that session folder."""
+    session = sanitize_component(session_name)
+    name = sanitize_component(Path(file_name or "").name)
+    if not session or not name or name in {".", ".."}:
+        return None
+    folder = data_dir() / session
+    target = (folder / name).resolve()
+    try:
+        target.relative_to(folder.resolve())
+    except ValueError:
+        return None
+    if not target.is_file():
+        return None
+    return target
+
+
 def open_in_explorer(path):
     if sys.platform.startswith("win"):
         os.startfile(str(path))
@@ -475,6 +527,31 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if route == "/sessions":
+            if not loopback_request(self.headers):
+                self._json(403, {"ok": False, "error": "loopback only"})
+                return
+            self._json(200, {"ok": True, "base": str(data_dir()), "sessions": list_sessions()})
+            return
+        if route == "/session-file":
+            if not loopback_request(self.headers):
+                self._json(403, {"ok": False, "error": "loopback only"})
+                return
+            query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            target = session_file_path((query.get("session") or [""])[0], (query.get("name") or [""])[0])
+            if not target:
+                self._json(404, {"ok": False, "error": "no such session file"})
+                return
+            ctype = "application/json" if target.suffix == ".json" else \
+                "text/csv" if target.suffix == ".csv" else "application/octet-stream"
+            body = target.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if route == "/open-folder":
             if not loopback_request(self.headers):
                 self._json(403, {"ok": False, "error": "loopback only"})
@@ -562,7 +639,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
-        if parsed.path != "/save" and parsed.path != "/llm":
+        if parsed.path not in ("/save", "/llm", "/session-delete"):
             self._json(404, {"ok": False, "error": "not found"})
             return
         if not loopback_request(self.headers):
@@ -573,6 +650,28 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         if self.headers.get("X-EyeGaze-Save") != "1":
             self._json(403, {"ok": False, "error": "missing save token"})
+            return
+        if parsed.path == "/session-delete":
+            query = urllib.parse.parse_qs(parsed.query)
+            name = sanitize_component((query.get("session") or [""])[0])
+            if not name:
+                self._json(400, {"ok": False, "error": "missing session name"})
+                return
+            folder = data_dir() / name
+            try:
+                folder.resolve().relative_to(data_dir().resolve())
+            except ValueError:
+                self._json(400, {"ok": False, "error": "session must be directly inside the data folder"})
+                return
+            if not folder.is_dir():
+                self._json(404, {"ok": False, "error": "no such session folder: " + name})
+                return
+            try:
+                shutil.rmtree(folder)
+            except OSError as exc:
+                self._json(500, {"ok": False, "error": str(exc)})
+                return
+            self._json(200, {"ok": True, "deleted": name})
             return
         query = urllib.parse.parse_qs(parsed.query)
         session = sanitize_component((query.get("session") or [""])[0])
