@@ -183,10 +183,18 @@ each seed's trajectory-phase jitter. Every video lands in its generator's own su
 <code>fieldmap/</code>) — the same folder the recorder page's <b>Open stimulus videos</b>
 button opens. Same seed → same videos (each run still gets a unique UUIDv7 suffix);
 the script reports a per-run status line and exits nonzero if any run failed.</p>
+<p>Each generator run must finish within <code>--timeout</code> seconds (default 1800);
+timed-out or failed runs are marked <code>FAILED</code> and their complete output is kept
+in <code>generated_movies/batch_logs/&lt;generator&gt;_seed&lt;seed&gt;_&lt;timestamp&gt;.log</code>
+for diagnosis. The script refuses to start when ffmpeg is missing. The five-circle
+generator may substitute a seed: if the requested seed's arrangement leaves a 12×8 cell
+visited by fewer than 2 distinct circles at the chosen duration, it walks forward to the
+first seed that passes and records it as <code>effective_seed</code> in the JSON.</p>
 <pre><code>uv run --with pygame generate_batch                  # interactive: asks for the seeds
 uv run --with pygame generate_batch --seeds 7,8,9    # skip the prompt
 uv run --with pygame generate_batch --seeds 7,8 --duration 10
-uv run --with pygame generate_batch --generators tracking,fieldmap</code></pre>
+uv run --with pygame generate_batch --generators tracking,fieldmap
+uv run --with pygame generate_batch --seeds 7,8,9 --timeout 600</code></pre>
 </div>
 
 </main>

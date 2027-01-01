@@ -264,6 +264,29 @@ def record_grid_visit(circle_idx: int, x: float, y: float) -> None:
     cell_visitors[row][col].add(circle_idx)
 
 
+def coverage_under_visited(circles_list, duration_s: float, fps: int) -> list[dict]:
+    """Grid cells visited by fewer than 2 distinct circles, computed without
+    rendering (positions only, every frame, matching the rendered report's
+    metric). Used to pre-check a seeded arrangement before spending a render
+    on it. Some trajectory modes jump discontinuously between extremes, so
+    single-frame sampling gaps would miss transient cell visits."""
+    grid = [[set() for _ in range(GRID_COLS)] for _ in range(GRID_ROWS)]
+    steps = max(1, int(duration_s * fps))
+    for frame in range(steps):
+        t = frame / fps
+        for idx, (name, _, _, phase, mode) in enumerate(circles_list):
+            x, y = circle_position(idx, mode, phase, t)
+            col = min(GRID_COLS - 1, max(0, int((x / WIDTH) * GRID_COLS)))
+            row = min(GRID_ROWS - 1, max(0, int((y / HEIGHT) * GRID_ROWS)))
+            grid[row][col].add(idx)
+    return [
+        {"row": r, "col": c, "distinct_circles": len(grid[r][c])}
+        for r in range(GRID_ROWS)
+        for c in range(GRID_COLS)
+        if len(grid[r][c]) < 2
+    ]
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Generate the five-circle visual-field stimulus video and its "
@@ -290,12 +313,44 @@ def main():
         TOTAL_FRAMES = int(FPS * DURATION_S)
 
     circles = CIRCLES
+    effective_seed = seed
     if seed != 0:
+        # A nonzero seed jitters the phases and can under-visit cells. Walk
+        # forward deterministically (seed, seed+1, ...) until an arrangement
+        # passes the render-free coverage check — same requested seed always
+        # yields the same video, so reproducibility is preserved. The check is
+        # cheap (positions only, no rendering), so trying all candidates costs
+        # nothing; if none passes (e.g. short durations), keep the requested
+        # seed and rely on the rendered report.
         rng = random.Random(seed)
         circles = [
             (name, color, radius, phase + rng.uniform(0.0, 2.0 * math.pi), mode)
             for (name, color, radius, phase, mode) in CIRCLES
         ]
+        if coverage_under_visited(circles, DURATION_S, FPS):
+            effective = seed
+            while effective < seed + 10:
+                effective += 1
+                rng = random.Random(effective)
+                circles = [
+                    (name, color, radius, phase + rng.uniform(0.0, 2.0 * math.pi), mode)
+                    for (name, color, radius, phase, mode) in CIRCLES
+                ]
+                if not coverage_under_visited(circles, DURATION_S, FPS):
+                    break
+            if coverage_under_visited(circles, DURATION_S, FPS):
+                rng = random.Random(seed)
+                circles = [
+                    (name, color, radius, phase + rng.uniform(0.0, 2.0 * math.pi), mode)
+                    for (name, color, radius, phase, mode) in CIRCLES
+                ]
+                print(f"Warning: seeds {seed}-{effective} all under-visit the "
+                      f"coverage grid; using seed {seed} anyway (see the report below).")
+            else:
+                effective_seed = effective
+                print(f"Note: seed {seed} under-visits the coverage grid; "
+                      f"using seed {effective} (passes). Same {seed} always "
+                      f"reproduces this video.")
 
     out_dir = STIM_OUT_DIR / "5circle"
     out_uid = _uuid7_hex()
@@ -383,7 +438,8 @@ def main():
         "duration_s": DURATION_S,
         "sample_interval_s": SAMPLE_INTERVAL_S,
         "seed": seed,
-        "circle_colors": [c[0] for c in CIRCLES],
+        "effective_seed": effective_seed,
+        "circle_colors": [c[0] for c in circles],
         "circle_radius_px": RADIUS_PX,
         "samples": samples,
     }
