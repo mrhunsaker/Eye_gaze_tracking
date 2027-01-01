@@ -96,6 +96,49 @@ Planned for v2026.12.16.
   flashes are scored per flashed circle over its own onset→offset window
   (`flash_001` … `flash_048`), so dark-gap gaze never dilutes the percentages. The tracking
   JSON's `target_radius_px` is now auto-picked-up as the hit-test radius too.
+- **Students & progress page** — new "6 · Students & progress" tab (`progress.html`):
+  groups all sessions on this laptop by student (the session label), shows per-student
+  coverage percentage, empty 12×8 cells, blind-spot regions, and a session-over-session
+  trend chart, with a printable per-student report and a class-summary CSV export.
+  Backed by new `serve.py` endpoints: `GET /sessions` (session inventory),
+  `GET /session-file` (sanitized single-file download, used by the analyze page's
+  "Load from this laptop" picker too), and `POST /session-delete` (loopback + token,
+  constrained to a direct child of the data folder).
+- **Calibration quality gate + drift recheck** — the recorder reports per-point residuals
+  after calibration and refuses a poor fit (worst point ≥ 10 % of screen) with a strong
+  warning; a **Recheck calibration** button shows the center dot, samples the gaze, and
+  reports drift (< 6 % good, < 12 % acceptable) against the saved fit.
+- **Webcam-vs-screen latency self-test** — new `latency.html`: flashes white/black on
+  screen while the camera watches, detects each flash in the camera frames, and reports
+  median/mean/worst camera-behind-screen delay with interpretation advice, so stimulus-
+  to-gaze timing offsets can be measured and justified per laptop.
+- **LLM proxy through the local server** — new `POST /llm` endpoint in `serve.py` forwards
+  provider calls (OpenRouter/OpenAI/Anthropic/Gemini/Ollama) to the chosen provider using
+  the `.env` keys, so keys no longer need to be injected into the page; the pages fall
+  back to direct browser calls when the server is absent (GitHub Pages) or no key is
+  configured, and manual entry still wins.
+- **Offline service worker** — `app/sw.js` (registered only on 127.0.0.1) caches the
+  app's static files and the MediaPipe/MAIDR CDN assets after the first online run, so a
+  laptop without internet can still run sessions; server endpoints are never cached.
+- **Recording retention** — new `EYEGAZE_RETENTION_DAYS` in `.env`: at startup, `serve.py`
+  deletes only the original webcam recording (`.webm`) of sessions older than N days;
+  every data export is always kept. 0 (default) disables pruning.
+- **Loopback hardening on all server endpoints** — every route (`/env.json`,
+  `/save-config`, `/open-folder`, `/sessions`, `/session-file`, `/session-delete`,
+  `/llm`) now also verifies the request's Host/Origin, refusing non-loopback Host
+  headers (e.g. a machine's LAN name) even when bound to 127.0.0.1.
+- **Shared config module** — new `eyegaze_config.py`: one `.env` parser/loader used by
+  `serve.py` and all four generators, so `EYEGAZE_STIM_DIR`, `EYEGAZE_DATA_DIR`, and the
+  `STIM_*` variables behave identically everywhere.
+- **Removed the unused root `main.py`** (dead entry point; `uv run serve.py` and the
+  generator shims are the supported entry points).
+- **Test suite + PR CI** — a `tests/` suite (pytest for `serve.py`, the shared config
+  module, and all stimulus generators; `node --test` for the extracted gaze math and the
+  plot/coverage math) and a `.github/workflows/ci.yml` that runs ruff, `py_compile`, the
+  pytest suite, `node --check` over every app script, and the node tests on every pull
+  request.
+- **pygame is now an optional extra** — stimulus generators that draw with pygame install
+  with `uv run --extra stim`; the server and analysis pages stay dependency-free.
 
 ## v2026.12.15 — 2026-12-15
 
