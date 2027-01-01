@@ -282,6 +282,15 @@ choreography is fully deterministic, so its files carry the fixed `seed0` marker
   position every **0.25 s** (plus `circle_radius_px`), used directly by the fusion page;
 - `visual_field_5circles_60s_seed0_<uuid7>_frames.csv` — per-frame coordinates for all five circles.
 
+A nonzero seed (`--seed N` / `STIM_SEED`, or via `generate_batch`) jitters each circle's
+trajectory phase for a different arrangement. Before rendering, the generator checks —
+positions only, no rendering — that every cell of the 12×8 grid is still visited by at
+least 2 distinct circles; if not, it walks forward (`seed`, `seed+1`, …) to the first seed
+that passes, records it as `effective_seed` in the JSON, and prints a note. Same requested
+seed always reproduces the same video. If no candidate passes (e.g. a very short
+duration), the requested seed is kept and the rendered report lists the under-visited
+cells.
+
 ```bash
 uv run --extra stim generate_stimulus                 # entry point
 uv run --extra stim python stim-generate/generate_stimulus.py   # run the file directly
@@ -373,11 +382,20 @@ uv run --extra stim generate_batch                  # interactive: asks for the 
 uv run --extra stim generate_batch --seeds 7,8,9    # skip the prompt
 uv run --extra stim generate_batch --seeds 7,8 --duration 10
 uv run --extra stim generate_batch --generators tracking,fieldmap
+uv run --extra stim generate_batch --seeds 7,8,9 --timeout 600
 ```
 
 Seeds are integers; same seed always reproduces the same videos (each run still gets a
 unique UUIDv7 suffix so nothing is overwritten). The script reports a per-run status line
-and exits nonzero if any run failed.
+and exits nonzero if any run failed. Each generator run must finish within `--timeout`
+seconds (default 1800); timed-out or failed runs are marked `FAILED` and their complete
+output is kept in `generated_movies/batch_logs/<generator>_seed<seed>_<timestamp>.log`
+for diagnosis. The script refuses to start when ffmpeg is missing.
+
+Note that the five-circle generator may substitute a seed: if a requested seed's
+arrangement leaves part of the screen under-visited at the chosen duration, it
+automatically walks forward to the first seed that passes its coverage check (recorded as
+`effective_seed` in the JSON; see the five-circle section above for details).
 
 Every generator setting is optional and configurable from `.env` — duration, fps,
 resolution, 0.25 s sample interval, circle radius, margins, the circle list

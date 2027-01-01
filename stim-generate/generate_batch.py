@@ -10,7 +10,9 @@ for every seed:
 Each generator writes into its own subfolder of stim-generate/generated_movies/
 (stimtrack/, fieldmap/, 5circle/) — the same folder the recorder page's
 "Open stimulus videos" button opens. EYEGAZE_STIM_DIR or the CLI flags of the
-individual generators still apply; this script only orchestrates runs.
+individual generators still apply; this script only orchestrates runs. Each
+run's full output is captured into generated_movies/batch_logs/<run>.log and
+every run is killed after --timeout seconds (default 1800).
 
 Usage:
   uv run --extra stim generate_batch                  # interactive
@@ -20,12 +22,14 @@ Usage:
 """
 
 import argparse
+import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+DEFAULT_RUN_TIMEOUT_S = 1800
 
 # script name -> (subfolder, extra CLI args that accept a duration)
 GENERATORS = {
@@ -91,6 +95,19 @@ def prompt_generators() -> list[str]:
     return parse_generator_choice(raw)
 
 
+def require_ffmpeg() -> None:
+    """The child generators each need ffmpeg; check once, up front, so a batch
+    fails fast with install instructions instead of N identical child errors."""
+    if shutil.which("ffmpeg"):
+        return
+    print("ffmpeg was not found on your PATH; every generator needs it to encode.")
+    print("Install it with one of these, then reopen your terminal and rerun:")
+    print("  Windows (PowerShell): winget install --id Gyan.FFmpeg   (or: choco install ffmpeg)")
+    print("  macOS:                brew install ffmpeg")
+    print("  Debian/Ubuntu:        sudo apt install ffmpeg")
+    raise SystemExit(1)
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Generate stimulus videos with all three stim-generate "
@@ -105,12 +122,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--duration", type=float, default=None, metavar="SECONDS",
                         help="Video length in seconds passed to every generator "
                              "(default: each generator's own default)")
+    parser.add_argument("--timeout", type=float, default=DEFAULT_RUN_TIMEOUT_S, metavar="SECONDS",
+                        help="Kill a generator run after this many seconds "
+                             f"(default: {DEFAULT_RUN_TIMEOUT_S})")
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
     require_generators()
+    require_ffmpeg()
 
     seeds = parse_seeds(args.seeds) if args.seeds is not None else prompt_seeds()
     if args.generators is not None:
@@ -127,19 +148,38 @@ def main() -> None:
           + f"\nOutput: {(SCRIPT_DIR / 'generated_movies').resolve()}\n")
 
     failed = []
+    log_dir = SCRIPT_DIR / "generated_movies" / "batch_logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
     started = time.time()
     for i, (seed, key) in enumerate(runs, 1):
         script, subfolder = GENERATORS[key]
         cmd = [sys.executable, str(SCRIPT_DIR / script), "--seed", str(seed)]
         if args.duration is not None:
             cmd += ["--duration", str(args.duration)]
-        print(f"[{i}/{len(runs)}] {key} seed {seed} -> generated_movies/{subfolder}/")
-        result = subprocess.run(cmd, cwd=str(SCRIPT_DIR))
-        if result.returncode != 0:
-            print(f"  FAILED (exit code {result.returncode})")
+        print(f"[{i}/{len(runs)}] {key} seed {seed} -> generated_movies/{subfolder}/", flush=True)
+        log_path = log_dir / f"{key}_seed{seed}_{time.strftime('%Y%m%d_%H%M%S')}.log"
+        try:
+            result = subprocess.run(
+                cmd, cwd=str(SCRIPT_DIR), capture_output=True, text=True,
+                timeout=args.timeout,
+            )
+            log_path.write_text(result.stdout + result.stderr, encoding="utf-8")
+            if result.returncode != 0:
+                print(f"  FAILED (exit code {result.returncode}) — log: {log_path.name}")
+                tail = (result.stdout + result.stderr).strip().splitlines()[-10:]
+                for line in tail:
+                    print(f"  | {line}")
+                failed.append((key, seed))
+            else:
+                print(f"  done (log: {log_path.name})")
+        except subprocess.TimeoutExpired as exc:
+            out = "".join(exc.stdout or "") + "".join(exc.stderr or "")
+            log_path.write_text(out, encoding="utf-8")
+            print(f"  FAILED (timeout after {args.timeout:g}s) — log: {log_path.name}")
             failed.append((key, seed))
-        else:
-            print("  done")
+        except OSError as exc:
+            print(f"  FAILED (could not start: {exc})")
+            failed.append((key, seed))
 
     elapsed = time.time() - started
     print(f"\nFinished {len(runs) - len(failed)}/{len(runs)} run(s) in {elapsed:.0f}s.")
