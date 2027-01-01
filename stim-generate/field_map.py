@@ -53,40 +53,18 @@ pygame.init()
 SCRIPT_DIR = Path(__file__).resolve().parent
 
 
-def _load_dotenv():
-    values = {}
-    for candidate in (SCRIPT_DIR / ".env", SCRIPT_DIR.parent / ".env"):
-        if not candidate.is_file():
-            continue
-        for line in candidate.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            key, value = line.split("=", 1)
-            values.setdefault(key.strip(), value.strip().strip('"').strip("'"))
-    return values
+sys.path.insert(0, str(SCRIPT_DIR.parent))
+from eyegaze_config import cfg as _shared_cfg, generator_dotenv_candidates, has_cfg as _shared_has_cfg, load_dotenv as _shared_load_dotenv
 
-
-_DOTENV = _load_dotenv()
+_DOTENV = _shared_load_dotenv(generator_dotenv_candidates(SCRIPT_DIR))
 
 
 def _cfg(key, default, cast=str):
-    raw = os.environ.get(key)
-    if raw is None or raw == "":
-        raw = _DOTENV.get(key, "")
-    if raw is None or raw == "":
-        return default
-    try:
-        return cast(raw)
-    except ValueError:
-        raise SystemExit(f"Invalid value for {key}: {raw!r} (expected {cast.__name__})")
+    return _shared_cfg(key, default, cast, _DOTENV)
 
 
 def _has_cfg(key) -> bool:
-    raw = os.environ.get(key)
-    if raw is None or raw == "":
-        return bool(_DOTENV.get(key, ""))
-    return True
+    return _shared_has_cfg(key, _DOTENV)
 
 
 # --- Field-map configuration (CLI flags override .env / environment) ---

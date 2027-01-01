@@ -28,6 +28,7 @@ build = ["pyinstaller>=6.10"]
 [tool.hatch.build.targets.wheel]
 include = [
     "serve.py",
+    "eyegaze_config.py",
     "generate_stimulus.py",
     "generate_tracking_stimulus.py",
     "field_map.py",

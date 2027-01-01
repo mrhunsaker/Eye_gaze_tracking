@@ -50,6 +50,8 @@ import urllib.parse
 import webbrowser
 from pathlib import Path
 
+from eyegaze_config import APP_ENV_PREFIXES as ENV_PREFIXES, parse_dotenv
+
 FROZEN = getattr(sys, "frozen", False)
 if FROZEN:
     ROOT = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
@@ -58,7 +60,6 @@ else:
     ROOT = Path(__file__).resolve().parent
     DOTENV_DIR = ROOT
 
-ENV_PREFIXES = ("OPENROUTER_", "OPENAI_", "ANTHROPIC_", "GEMINI_", "OLLAMA_")
 DEFAULT_PORT = 8000
 DEFAULT_DATA_DIR = "~/Documents/eye-gaze-tracking"
 DEFAULT_STIM_DIR = "~/Documents/eye-gaze-tracking/stimulus-videos"
@@ -132,35 +133,14 @@ gaze trace, and landmark dots — so they are the files to share.
 
 
 def read_dotenv():
-    values = {}
-    path = DOTENV_DIR / ".env"
-    if not path.is_file():
-        return values
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        key = key.strip()
-        value = value.strip().strip('"').strip("'")
-        if key.startswith(ENV_PREFIXES) and value:
-            values[key] = value
-    return values
+    values = parse_dotenv(DOTENV_DIR / ".env")
+    return {k: v for k, v in values.items() if k.startswith(ENV_PREFIXES) and v}
 
 
 def read_env_value(key, default=None):
-    path = DOTENV_DIR / ".env"
-    if path.is_file():
-        for line in path.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            k, v = line.split("=", 1)
-            if k.strip() == key:
-                v = v.strip().strip('"').strip("'")
-                if v:
-                    return v
-    return default
+    values = parse_dotenv(DOTENV_DIR / ".env")
+    value = values.get(key, "")
+    return value if value else default
 
 
 def data_dir():

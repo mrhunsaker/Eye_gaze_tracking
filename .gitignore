@@ -10,9 +10,15 @@ gaze-object-binding.csv
 stimulus-timeline-cache.json
 cumulative-heatmap.png
 
-# Generated stimulus media (large); the ground-truth JSON can be committed
-stim-generate/generated_movies/**/*.mp4
-stim-generate/generated_movies/**/*.csv
+# Generated stimulus output (videos, frame CSVs, ground-truth JSONs, batch
+# logs): batch runs produce many files and git add -A would sweep them all in.
+# Everything under generated_movies/ is ignored; already-tracked sample files
+# are unaffected, and a JSON you deliberately want to keep can still be added
+# with git add -f.
+stim-generate/generated_movies/**
+!stim-generate/generated_movies/
+!stim-generate/generated_movies/*/
+stim-generate/generated_movies/batch_logs/**
 
 # Windows build artifacts
 build/
