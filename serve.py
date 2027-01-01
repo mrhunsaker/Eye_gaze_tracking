@@ -240,6 +240,20 @@ def sanitize_component(raw):
     return name
 
 
+def loopback_request(headers):
+    """True when the request targets this loopback server by Host (and, when
+    the browser sent one, by Origin). Applied to every route that exposes
+    local configuration or triggers local actions, so a page loaded from a
+    DNS-rebounded hostname cannot read /env.json or drive /open-folder."""
+    host = (headers.get("Host") or "").split(":")[0]
+    if host != "127.0.0.1":
+        return False
+    origin = headers.get("Origin")
+    if origin and not re.fullmatch(r"http://127\.0\.0\.1(:\d+)?", origin):
+        return False
+    return True
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
@@ -263,6 +277,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             return
         if route == "/env.json":
+            if not loopback_request(self.headers):
+                self._json(403, {"ok": False, "error": "loopback only"})
+                return
             body = json.dumps(read_dotenv()).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -271,6 +288,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
         if route == "/save-config":
+            if not loopback_request(self.headers):
+                self._json(403, {"ok": False, "error": "loopback only"})
+                return
             body = json.dumps({"base": str(data_dir()), "stimulus": str(stim_dir())}).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -279,6 +299,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
         if route == "/open-folder":
+            if not loopback_request(self.headers):
+                self._json(403, {"ok": False, "error": "loopback only"})
+                return
             query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             which = (query.get("which") or ["data"])[0]
             if which == "stimulus":
@@ -332,9 +355,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.headers.get("X-EyeGaze-Save") != "1":
             self._json(403, {"ok": False, "error": "missing save token"})
             return
-        host = (self.headers.get("Host") or "").split(":")[0]
-        origin = self.headers.get("Origin")
-        if host != "127.0.0.1" or (origin and not re.fullmatch(r"http://127\.0\.0\.1(:\d+)?", origin)):
+        if not loopback_request(self.headers):
             self._json(403, {"ok": False, "error": "loopback only"})
             return
         query = urllib.parse.parse_qs(parsed.query)

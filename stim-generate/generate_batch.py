@@ -13,10 +13,10 @@ Each generator writes into its own subfolder of stim-generate/generated_movies/
 individual generators still apply; this script only orchestrates runs.
 
 Usage:
-  uv run --with pygame generate_batch                  # interactive
-  uv run --with pygame generate_batch --seeds 7,8,9    # skip the prompt
-  uv run --with pygame generate_batch --seeds 7,8 --duration 10
-  uv run --with pygame generate_batch --generators tracking,fieldmap
+  uv run --extra stim generate_batch                  # interactive
+  uv run --extra stim generate_batch --seeds 7,8,9    # skip the prompt
+  uv run --extra stim generate_batch --seeds 7,8 --duration 10
+  uv run --extra stim generate_batch --generators tracking,fieldmap
 """
 
 import argparse

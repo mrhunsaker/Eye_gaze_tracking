@@ -283,8 +283,8 @@ choreography is fully deterministic, so its files carry the fixed `seed0` marker
 - `visual_field_5circles_60s_seed0_<uuid7>_frames.csv` — per-frame coordinates for all five circles.
 
 ```bash
-uv run --with pygame generate_stimulus                 # entry point
-uv run --with pygame python stim-generate/generate_stimulus.py   # run the file directly
+uv run --extra stim generate_stimulus                 # entry point
+uv run --extra stim python stim-generate/generate_stimulus.py   # run the file directly
 ```
 
 ### 2 · Tracking-grid movie (`generate_tracking_stimulus.py`)
@@ -304,8 +304,8 @@ five-circle generator plus the path seed in the name:
 `.json` (same name, different extension).
 
 ```bash
-uv run --with pygame generate_tracking_stimulus --color yellow        # or: --tracking yellow
-uv run --with pygame generate_tracking_stimulus --color blue --step-duration 0.5 --duration 30
+uv run --extra stim generate_tracking_stimulus --color yellow        # or: --tracking yellow
+uv run --extra stim generate_tracking_stimulus --color blue --step-duration 0.5 --duration 30
 ```
 
 | Flag | .env fallback | Default | Meaning |
@@ -342,9 +342,9 @@ override moves them elsewhere) with the same **UUIDv7** naming plus the plan see
 different extension).
 
 ```bash
-uv run --with pygame field_map                             # 48 flashes in 60 s
-uv run --with pygame python stim-generate/field_map.py     # run the file directly
-uv run --with pygame field_map --fraction 0.25 --gap 0.5   # fixed gap, fewer flashes
+uv run --extra stim field_map                             # 48 flashes in 60 s
+uv run --extra stim python stim-generate/field_map.py     # run the file directly
+uv run --extra stim field_map --fraction 0.25 --gap 0.5   # fixed gap, fewer flashes
 ```
 
 | Flag | .env fallback | Default | Meaning |
@@ -369,10 +369,10 @@ trajectory-phase jitter, writing everything into each generator's own subfolder 
 studies (same protocol, several stimulus arrangements) or to stock up on session stimuli.
 
 ```bash
-uv run --with pygame generate_batch                  # interactive: asks for the seeds
-uv run --with pygame generate_batch --seeds 7,8,9    # skip the prompt
-uv run --with pygame generate_batch --seeds 7,8 --duration 10
-uv run --with pygame generate_batch --generators tracking,fieldmap
+uv run --extra stim generate_batch                  # interactive: asks for the seeds
+uv run --extra stim generate_batch --seeds 7,8,9    # skip the prompt
+uv run --extra stim generate_batch --seeds 7,8 --duration 10
+uv run --extra stim generate_batch --generators tracking,fieldmap
 ```
 
 Seeds are integers; same seed always reproduces the same videos (each run still gets a
@@ -500,7 +500,7 @@ re-appearance look-latency window, and "remember key on this laptop". Each guide
 uv run serve.py                                   # app at http://127.0.0.1:8000
 uv run serve.py --open                            # + open the browser
 uv run serve.py 8500                              # custom port
-uv run --with pygame python stim-generate/generate_stimulus.py   # stimulus + ground truth (needs ffmpeg on PATH)
+uv run --extra stim python stim-generate/generate_stimulus.py   # stimulus + ground truth (needs ffmpeg on PATH)
 ```
 
 Without uv: `python3 serve.py`, or any static server (`python3 -m http.server 8000` —
