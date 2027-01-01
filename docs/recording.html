@@ -39,6 +39,9 @@ offsets plus head yaw/pitch) to screen coordinates. The fitted mean error is rep
 <li><b>Skip it</b> when students cannot reliably follow dots — gaze becomes coarse/relative, but attention states and left/center/right behavior remain valid.</li>
 <li><b>Use it</b> when you need region-of-interest accuracy (object-level fusion scoring, per-quadrant gap analysis).</li>
 <li>Weak calibrations (&lt;7 usable points) are flagged and the session continues uncalibrated rather than failing.</li>
+<li><b>Quality gate</b> — after fitting, the app reports per-point residuals and calls out the worst corner. A poor fit (worst point ≥ 10 % of the screen) raises a strong warning before the start button becomes available, so a bad calibration never slips into a session unnoticed.</li>
+<li><b>Recheck calibration</b> — if the student moved or you suspect drift between sessions, the button shows the center dot for 2 s, samples the gaze, and reports drift against the saved fit: &lt;6 % is good, &lt;12 % acceptable, more means recalibrate.</li>
+<li><b>Measure your laptop's latency</b> — the <code>app/latency.html</code> self-test flashes white/black on screen while the camera watches and reports the median/mean/worst camera-behind-screen delay, so stimulus-to-gaze timing offsets are measured rather than guessed.</li>
 </ul>
 </div>
 <div class="card">

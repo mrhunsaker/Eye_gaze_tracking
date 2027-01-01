@@ -3,9 +3,7 @@
 All notable changes to Eye Gaze Study are documented in this file. Versions carry the
 calendar date of the release (`vYYYY.MM.DD`).
 
-## Unreleased
-
-Planned for v2026.12.16.
+## v2027.1.1 — 2027-01-01
 
 ### Added
 
