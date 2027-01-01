@@ -38,3 +38,8 @@ include = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.ruff.lint]
+# Correctness-focused; this codebase is not formatted to style-rule strictness.
+select = ["E", "F", "W"]
+ignore = ["E402", "E501"]
