@@ -45,6 +45,19 @@ Planned for v2026.12.16.
   0 keeps the exact current arrangement): a nonzero seed jitters each circle's trajectory
   phase for a different but coverage-checked arrangement, recorded in the JSON and the
   file name (`seed<seed>`); it also gains a `--duration` flag like the other generators.
+- **Deterministic seed substitution for under-visiting arrangements** — before rendering,
+  the five-circle generator checks (positions only, every frame, no rendering) whether a
+  seeded arrangement leaves any 12×8 cell visited by fewer than 2 distinct circles; if so,
+  it walks forward (`seed`, `seed+1`, …, up to 10 candidates) until one passes, records
+  the substituted seed in the JSON's new `effective_seed` field, and prints a note (same
+  requested seed always reproduces the same video). If no candidate passes (e.g. short
+  durations), the requested seed is kept and the rendered report shows the shortfall.
+- **Batch generation hardening** — `generate_batch.py` checks for ffmpeg before starting,
+  supports `--timeout` (default 1800 s per generator run) and writes each run's full
+  output to `generated_movies/batch_logs/<generator>_seed<seed>_<timestamp>.log` so
+  failures (including timeouts and missing ffmpeg) are diagnosable after the fact.
+- **Generated stimulus output is git-ignored** — `stim-generate/generated_movies/` (and
+  `batch_logs/`) no longer land in `git status`; the tracked sample JSON stays versioned.
 - **Stimulus folder back in the repo** — generator outputs default to
   `stim-generate/generated_movies/` again (`5circle/`, `stimtrack/`, `fieldmap/`
   subfolders), so the recorder page's **Open stimulus videos** button opens the folder the
