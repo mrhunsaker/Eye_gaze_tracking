@@ -28,7 +28,8 @@
 <tr><td>Anonymized landmark video (LLM review)</td><td>Frames of the <b>anonymized</b> video sent to your chosen LLM provider — dots on a blank background, <b>no face image</b></td><td>Provider-side per its policy; the video contains no identifiable imagery</td></tr>
 <tr><td>Stimulus frames (fusion)</td><td>Downscaled JPEGs sent to your chosen LLM provider</td><td>Provider-side per its policy</td></tr>
 <tr><td>Webcam frames (vision-LLM engine / refine pass)</td><td>Downscaled JPEGs sent to your chosen LLM provider — <b>includes the student's face</b>. Avoided entirely by running the <a href="anonymize.html">anonymize</a> step and refining from the landmark-only video</td><td>Provider-side per its policy</td></tr>
-<tr><td>API keys</td><td>Browser</td><td>Local <code>.env</code> (gitignored, read only by <code>serve.py</code>) or pasted into the page; page memory, optionally <code>localStorage</code> on that laptop</td></tr>
+<tr><td>API keys</td><td>Local server (when <code>serve.py</code> runs) or browser</td><td>Local <code>.env</code> (gitignored, read only by <code>serve.py</code>) or pasted into the page. Through <code>serve.py</code>, keys stay in the server process: LLM calls are proxied by its <code>/llm</code> endpoint and keys are never injected into the page; page memory and optional <code>localStorage</code> are the fallback when the server is absent</td></tr>
+<tr><td>Recordings (retention)</td><td>This laptop only</td><td>Optional <code>EYEGAZE_RETENTION_DAYS</code> in <code>.env</code>: at startup <code>serve.py</code> deletes only the original <code>.webm</code> of sessions older than N days — every data export (session/calibration JSON, CSVs) is always kept. 0 (default) disables pruning</td></tr>
 </table>
 <p class="hint">The landmark engine is fully offline. The vision-LLM analysis engine and the
 refine pass are the only features that ever send imagery of the student;

@@ -194,7 +194,7 @@ Two more artifacts are built automatically by the **Build desktop artifacts** wo
   (unsigned — right-click → Open on first launch).
 
 Run the workflow from the Actions tab (**Run workflow**) to get artifacts on the run, or
-push a version tag (`v2026.12.16`) and both files are attached to the matching release.
+push a version tag (`v2027.1.1`) and both files are attached to the matching release.
 Build locally on the matching platform with `packaging/build_appimage.sh` /
 `packaging/build_macos.sh`. Details, Gatekeeper notes, and version naming:
 [docs/packaging.html](docs/packaging.html).
