@@ -268,6 +268,43 @@ def coverage_under_visited(circles_list, duration_s: float, fps: int) -> list[di
     ]
 
 
+def jittered_circles(seed: int) -> list:
+    """The circle list with each trajectory phase jittered deterministically by
+    `seed` (same seed always yields the same arrangement)."""
+    rng = random.Random(seed)
+    return [
+        (name, color, radius, phase + rng.uniform(0.0, 2.0 * math.pi), mode)
+        for (name, color, radius, phase, mode) in CIRCLES
+    ]
+
+
+def pick_seed_arrangement(seed: int, duration_s: float, fps: int):
+    """Return (circles, effective_seed) for a requested seed. A nonzero seed
+    that under-visits the coverage grid is walked forward (seed, seed+1, ...)
+    to the first arrangement that passes; the walk is render-free, so trying
+    every candidate costs nothing. Prints a note when a substitution happens
+    and a warning when no candidate passes (requested seed kept)."""
+    circles = jittered_circles(seed)
+    effective_seed = seed
+    if coverage_under_visited(circles, duration_s, fps):
+        effective = seed
+        while effective < seed + 10:
+            effective += 1
+            circles = jittered_circles(effective)
+            if not coverage_under_visited(circles, duration_s, fps):
+                break
+        if coverage_under_visited(circles, duration_s, fps):
+            circles = jittered_circles(seed)
+            print(f"Warning: seeds {seed}-{effective} all under-visit the "
+                  f"coverage grid; using seed {seed} anyway (see the report below).")
+        else:
+            effective_seed = effective
+            print(f"Note: seed {seed} under-visits the coverage grid; "
+                  f"using seed {effective} (passes). Same {seed} always "
+                  f"reproduces this video.")
+    return circles, effective_seed
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Generate the five-circle visual-field stimulus video and its "
@@ -293,45 +330,12 @@ def main():
         DURATION_S = args.duration
         TOTAL_FRAMES = int(FPS * DURATION_S)
 
-    circles = CIRCLES
-    effective_seed = seed
+    circles, effective_seed = (CIRCLES, seed)
     if seed != 0:
-        # A nonzero seed jitters the phases and can under-visit cells. Walk
-        # forward deterministically (seed, seed+1, ...) until an arrangement
-        # passes the render-free coverage check — same requested seed always
-        # yields the same video, so reproducibility is preserved. The check is
-        # cheap (positions only, no rendering), so trying all candidates costs
-        # nothing; if none passes (e.g. short durations), keep the requested
-        # seed and rely on the rendered report.
-        rng = random.Random(seed)
-        circles = [
-            (name, color, radius, phase + rng.uniform(0.0, 2.0 * math.pi), mode)
-            for (name, color, radius, phase, mode) in CIRCLES
-        ]
-        if coverage_under_visited(circles, DURATION_S, FPS):
-            effective = seed
-            while effective < seed + 10:
-                effective += 1
-                rng = random.Random(effective)
-                circles = [
-                    (name, color, radius, phase + rng.uniform(0.0, 2.0 * math.pi), mode)
-                    for (name, color, radius, phase, mode) in CIRCLES
-                ]
-                if not coverage_under_visited(circles, DURATION_S, FPS):
-                    break
-            if coverage_under_visited(circles, DURATION_S, FPS):
-                rng = random.Random(seed)
-                circles = [
-                    (name, color, radius, phase + rng.uniform(0.0, 2.0 * math.pi), mode)
-                    for (name, color, radius, phase, mode) in CIRCLES
-                ]
-                print(f"Warning: seeds {seed}-{effective} all under-visit the "
-                      f"coverage grid; using seed {seed} anyway (see the report below).")
-            else:
-                effective_seed = effective
-                print(f"Note: seed {seed} under-visits the coverage grid; "
-                      f"using seed {effective} (passes). Same {seed} always "
-                      f"reproduces this video.")
+        # A nonzero seed jitters the phases and can under-visit cells; the
+        # deterministic substitution walk is documented on
+        # pick_seed_arrangement below.
+        circles, effective_seed = pick_seed_arrangement(seed, DURATION_S, FPS)
 
     out_dir = STIM_OUT_DIR / "5circle"
     out_uid = _uuid7_hex()
