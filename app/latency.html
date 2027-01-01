@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eye Gaze Study — Latency Self-Test</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+  .flash { width:240px; height:180px; border-radius:8px; background:#111; margin:10px 0; transition:background 30ms linear; }
+  .flash.on { background:#fff; }
+  table.res td, table.res th { border:1px solid #e2e2e2; padding:4px 10px; text-align:right; }
+  table.res { border-collapse:collapse; margin-top:8px; font-size:0.92em; }
+</style>
+</head>
+<body>
+<header class="site">
+  <h1>Eye Gaze Study — Latency Self-Test</h1>
+  <p>Measures how far behind the webcam picture is from what the screen actually showed, so gaze timepoints can be trusted.</p>
+</header>
+<nav class="tabs">
+  <a href="index.html">1 · Record</a>
+  <a href="analyze.html">2 · Analyze gaze</a>
+  <a href="anonymize.html">3 · Anonymize</a>
+  <a href="refine.html">4 · Refine (LLM)</a>
+  <a href="fusion.html">5 · Stimulus fusion</a>
+  <a href="progress.html">6 · Students &amp; progress</a>
+  <a href="latency.html" class="active">Latency test</a>
+</nav>
+
+<main>
+  <section class="card">
+    <h2>Why this matters</h2>
+    <p class="hint">Gaze analysis aligns the webcam recording with the stimulus video using a clock offset. This test measures the <b>remaining</b> delay: the webcam sees the screen flash a few frames later than the flash actually happened (camera exposure, USB, encoding). If that delay is large, gaze samples are attributed to stimulus moments slightly too early. The app already estimates the clock offset from timestamps; this page measures the physical end-to-end part with the actual camera you record with.</p>
+  </section>
+
+  <section class="card">
+    <h2>Run the test</h2>
+    <p class="hint">Point the webcam at the flashing square below (about 40–60 cm away, square filling a good part of the camera view). Ten white/black flashes are shown; each flash's appearance is detected in the camera frames and compared with its scheduled time.</p>
+    <div class="row">
+      <button id="startBtn">Start test</button>
+      <button id="stopBtn" class="danger" disabled>Stop</button>
+      <span class="status" id="testStatus" aria-live="polite"></span>
+    </div>
+    <div class="flash" id="flashBox" role="img" aria-label="Flashing test square: white when the camera should see white, dark between flashes."></div>
+    <video id="camPrev" autoplay muted playsinline style="width:240px;border-radius:8px;background:#222" aria-label="Camera preview: aim it at the flashing square"></video>
+    <table class="res" id="resTable" style="display:none">
+      <thead><tr><th>Flash</th><th>Scheduled (ms)</th><th>Seen by camera (ms after scheduled)</th></tr></thead>
+      <tbody id="resBody"></tbody>
+    </table>
+    <p class="status" id="resultStatus" aria-live="polite"></p>
+    <p class="hint" id="advice"></p>
+  </section>
+
+  <section class="card">
+    <h2>How to read the result</h2>
+    <p class="hint">
+      <b>Under ~80 ms</b> — typical for a laptop webcam; gaze timepoints are effectively unaffected.<br>
+      <b>80–150 ms</b> — usable; keep in mind single-frame timing conclusions (one flash, quick looks) carry this uncertainty.<br>
+      <b>Over ~150 ms</b> — use a lower resolution/framerate camera setting, better lighting (shorter exposure), or a wired connection; re-run this test after changes.
+    </p>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+
+  let stream = null;
+  let running = false;
+
+  async function start() {
+    if (running) return;
+    $("startBtn").disabled = true;
+    $("resultStatus").textContent = "";
+    $("advice").textContent = "";
+    $("resTable").style.display = "none";
+    $("resBody").innerHTML = "";
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 30 } },
+        audio: false,
+      });
+    } catch (e) {
+      status("Camera unavailable: " + e.message, true);
+      $("startBtn").disabled = false;
+      return;
+    }
+    const video = $("camPrev");
+    video.srcObject = stream;
+    await video.play().catch(() => {});
+    running = true;
+    $("stopBtn").disabled = false;
+    status("Watching the square — starting flashes…");
+    runTest(video);
+  }
+
+  function stop() {
+    running = false;
+    $("stopBtn").disabled = true;
+    $("flashBox").classList.remove("on");
+    if (stream) {
+      for (const track of stream.getTracks()) track.stop();
+      stream = null;
+    }
+    $("camPrev").srcObject = null;
+    $("startBtn").disabled = false;
+  }
+
+  function status(msg, warn) {
+    $("testStatus").textContent = msg || "";
+    $("testStatus").style.color = warn ? "#a15c00" : "";
+  }
+
+  function luminance(data) {
+    let sum = 0;
+    const step = 16;
+    for (let i = 0; i < data.length; i += 4 * step) {
+      sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+    }
+    return sum / (data.length / (4 * step));
+  }
+
+  async function runTest(video) {
+    const N = 10;
+    const onMs = 500, offMs = 500;
+    const box = $("flashBox");
+    const canvas = document.createElement("canvas");
+    canvas.width = 64; canvas.height = 48;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+    const useRVFC = typeof video.requestVideoFrameCallback === "function";
+    let lastTs = -1;
+    let seenOn = false;
+    let flashIdx = -1;
+    let flashStartPerf = 0;
+    const delays = [];
+
+    function finish() {
+      box.classList.remove("on");
+      $("stopBtn").disabled = true;
+      $("startBtn").disabled = false;
+      if (delays.length) {
+        const sorted = [...delays].sort((a, b) => a - b);
+        const median = sorted[Math.floor(sorted.length / 2)];
+        const mean = Math.round(delays.reduce((a, b) => a + b, 0) / delays.length);
+        const worst = sorted[sorted.length - 1];
+        $("resTable").style.display = "";
+        $("resultStatus").textContent = `Camera latency: median ${median} ms, mean ${mean} ms, worst ${worst} ms over ${delays.length} detected flash(es).`;
+        $("resultStatus").style.color = median > 150 ? "#a15c00" : "#177a3d";
+        $("advice").textContent = median <= 80
+          ? "Excellent — single-frame gaze timing is unaffected."
+          : median <= 150
+            ? "Usable — treat single-frame timing conclusions with this much uncertainty."
+            : "High latency — try a lower camera resolution/framerate, more light (shorter exposure), or a different camera, then re-run.";
+      }
+      running = false;
+    }
+
+    function frame() {
+      if (!running) { finish(); return; }
+      const ts = Math.max(lastTs + 1, Math.round(performance.now()));
+      lastTs = ts;
+      if (video.readyState >= 2) {
+        try {
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const lum = luminance(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
+          if (flashIdx >= 0 && !seenOn && lum > 140) {
+            seenOn = true;
+            const delay = ts - flashStartPerf;
+            delays.push(delay);
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td>${flashIdx + 1}</td><td>0</td><td>${delay}</td>`;
+            $("resBody").appendChild(tr);
+            $("resTable").style.display = "";
+          }
+        } catch (e) { /* frame skipped */ }
+      }
+      if (useRVFC) video.requestVideoFrameCallback(frame);
+      else requestAnimationFrame(frame);
+    }
+
+    if (useRVFC) video.requestVideoFrameCallback(frame);
+    else requestAnimationFrame(frame);
+
+    for (let i = 0; i < N && running; i++) {
+      flashIdx = i;
+      seenOn = false;
+      flashStartPerf = performance.now();
+      box.classList.add("on");
+      await new Promise((r) => setTimeout(r, onMs));
+      box.classList.remove("on");
+      await new Promise((r) => setTimeout(r, offMs));
+    }
+    if (running) finish();
+    else finish();
+  }
+
+  $("startBtn").addEventListener("click", start);
+  $("stopBtn").addEventListener("click", stop);
+  window.addEventListener("beforeunload", stop);
+})();
+</script>
+</body>
+</html>
