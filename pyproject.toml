@@ -34,3 +34,7 @@ include = [
     "field_map.py",
     "generate_batch.py",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
