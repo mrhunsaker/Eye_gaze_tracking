@@ -121,7 +121,7 @@ SEED = _cfg("STIM_FMAP_SEED", 7, int)
 OUT_PREFIX = _cfg("STIM_FMAP_OUTPUT_PREFIX", "field_map")
 STIM_OUT_DIR = Path(_cfg(
     "EYEGAZE_STIM_DIR",
-    str(Path.home() / "Documents" / "eye-gaze-tracking" / "stimulus-videos"),
+    str(SCRIPT_DIR / "generated_movies"),
 )).expanduser()
 CRF = _cfg("STIM_CRF", 18, int)
 FFMPEG_PRESET = _cfg("STIM_PRESET", "medium")

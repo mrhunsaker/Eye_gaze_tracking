@@ -76,7 +76,7 @@ writes a <code>README.md</code> into each session folder listing every file it m
 what the names mean, and how to interpret them.
 All analysis, anonymize, and refine pages accept the folder as input and match files by
 these saved names, and the recorder page's folder buttons open the session, data, or
-stimulus-videos folder directly. Cross-session exports (the cumulative heat map across
+stimulus folder (<code>stim-generate/generated_movies/</code>) directly. Cross-session exports (the cumulative heat map across
 several sessions) and fusion exports, which have no single
 session, go to an <code>analysis_&lt;timestamp&gt;</code> folder in the same place. Without the
 local server (GitHub Pages) everything falls back to browser downloads.</p>
@@ -159,7 +159,7 @@ vision-model problems.</p>
 <h2><code>stim-generate</code> ground-truth JSON (read by fusion and refine)</h2>
 <p>All three generators write their JSON next to the video in the stimulus folder
 (<code>EYEGAZE_STIM_DIR</code>, default
-<code>~/Documents/eye-gaze-tracking/stimulus-videos/</code>, in a <code>5circle/</code>,
+<code>stim-generate/generated_movies/</code> in a repo checkout, <code>~/Documents/eye-gaze-tracking/stimulus-videos/</code> otherwise, in a <code>5circle/</code>,
 <code>stimtrack/</code>, or <code>fieldmap/</code> subfolder; the JSON name always matches
 the video name except the extension). Every generated filename carries its
 <code>seed&lt;n&gt;</code> marker — same seed, same video — so any stimulus can be

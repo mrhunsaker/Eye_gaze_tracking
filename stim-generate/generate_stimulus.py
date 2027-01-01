@@ -1,7 +1,9 @@
+import argparse
 import csv
 import json
 import math
 import os
+import random
 import shutil
 import subprocess
 import sys
@@ -153,18 +155,17 @@ def _uuid7_hex() -> str:
     return f"{value:032x}"
 
 
+SEED = _cfg("STIM_SEED", 0, int)
 OUT_PREFIX = _cfg("STIM_OUTPUT_PREFIX", "visual_field_5circles")
 CRF = _cfg("STIM_CRF", 18, int)
 FFMPEG_PRESET = _cfg("STIM_PRESET", "medium")
+# Outputs land next to the generators in stim-generate/generated_movies/<subdir>/
+# so the recorder page's "Open stimulus videos" button opens the same folder;
+# EYEGAZE_STIM_DIR moves them elsewhere (packaged apps, custom layouts).
 STIM_OUT_DIR = Path(_cfg(
     "EYEGAZE_STIM_DIR",
-    str(Path.home() / "Documents" / "eye-gaze-tracking" / "stimulus-videos"),
+    str(SCRIPT_DIR / "generated_movies"),
 )).expanduser()
-_OUT_DIR = STIM_OUT_DIR / "5circle"
-_OUTPUT_UID = _uuid7_hex()
-OUT_MP4 = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_seed0_{_OUTPUT_UID}.mp4")
-OUT_JSON = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_seed0_{_OUTPUT_UID}.json")
-OUT_CSV = str(_OUT_DIR / f"{OUT_PREFIX}_{DURATION_S:g}s_seed0_{_OUTPUT_UID}_frames.csv")
 
 # Keep margins small so circles reach far-left, far-right, top, bottom, and corners
 MARGIN_X = _cfg("STIM_MARGIN_X", 28, int)
@@ -263,8 +264,46 @@ def record_grid_visit(circle_idx: int, x: float, y: float) -> None:
     cell_visitors[row][col].add(circle_idx)
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Generate the five-circle visual-field stimulus video and its "
+                    "ground-truth JSON. Deterministic at seed 0 (the default); a "
+                    "nonzero seed jitters each circle's trajectory phase for a "
+                    "different but coverage-checked arrangement."
+    )
+    parser.add_argument("--seed", type=int, default=None,
+                        help="Trajectory seed; 0 keeps the default arrangement, a nonzero "
+                             "seed jitters each circle's phase (default: STIM_SEED or 0)")
+    parser.add_argument("--duration", type=float, default=None, metavar="SECONDS",
+                        help="Video length in seconds (default: STIM_DURATION_S or 60)")
+    return parser.parse_args()
+
+
 def main():
-    Path(OUT_MP4).parent.mkdir(parents=True, exist_ok=True)
+    args = parse_args()
+    seed = args.seed if args.seed is not None else SEED
+    global DURATION_S, TOTAL_FRAMES
+    if args.duration is not None:
+        if args.duration <= 0:
+            raise SystemExit("--duration must be positive")
+        DURATION_S = args.duration
+        TOTAL_FRAMES = int(FPS * DURATION_S)
+
+    circles = CIRCLES
+    if seed != 0:
+        rng = random.Random(seed)
+        circles = [
+            (name, color, radius, phase + rng.uniform(0.0, 2.0 * math.pi), mode)
+            for (name, color, radius, phase, mode) in CIRCLES
+        ]
+
+    out_dir = STIM_OUT_DIR / "5circle"
+    out_uid = _uuid7_hex()
+    out_mp4 = str(out_dir / f"{OUT_PREFIX}_{DURATION_S:g}s_seed{seed}_{out_uid}.mp4")
+    out_json = str(out_dir / f"{OUT_PREFIX}_{DURATION_S:g}s_seed{seed}_{out_uid}.json")
+    out_csv = str(out_dir / f"{OUT_PREFIX}_{DURATION_S:g}s_seed{seed}_{out_uid}_frames.csv")
+
+    Path(out_mp4).parent.mkdir(parents=True, exist_ok=True)
     surface = pygame.Surface((WIDTH, HEIGHT))
 
     ffmpeg_cmd = [
@@ -280,7 +319,7 @@ def main():
         "-preset", FFMPEG_PRESET,
         "-crf", str(CRF),
         "-pix_fmt", "yuv420p",
-        OUT_MP4,
+        out_mp4,
     ]
 
     proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE)
@@ -292,7 +331,7 @@ def main():
         t_sample = round(step * SAMPLE_INTERVAL_S, 3)
         frame_sample = min(TOTAL_FRAMES - 1, int(round(t_sample * FPS)))
         circles_map = {}
-        for idx, (name, _, _, phase, mode) in enumerate(CIRCLES):
+        for idx, (name, _, _, phase, mode) in enumerate(circles):
             sx, sy = circle_position(idx, mode, phase, t_sample)
             circles_map[name] = {"x": round(sx, 2), "y": round(sy, 2)}
         samples.append({
@@ -302,10 +341,10 @@ def main():
         })
 
     csv_header = ["frame", "time_s"]
-    for name, _, _, _, _ in CIRCLES:
+    for name, _, _, _, _ in circles:
         csv_header.extend([f"{name}_x", f"{name}_y"])
 
-    with open(OUT_CSV, "w", newline="") as f_csv:
+    with open(out_csv, "w", newline="") as f_csv:
         csv_writer = csv.writer(f_csv)
         csv_writer.writerow(csv_header)
 
@@ -320,7 +359,7 @@ def main():
 
             csv_row = [frame, round(t, 6)]
 
-            for idx, (name, color, radius, phase, mode) in enumerate(CIRCLES):
+            for idx, (name, color, radius, phase, mode) in enumerate(circles):
                 x, y = circle_position(idx, mode, phase, t)
                 record_grid_visit(idx, x, y)
                 pygame.draw.circle(surface, color, (int(round(x)), int(round(y))), radius)
@@ -337,19 +376,19 @@ def main():
         raise RuntimeError(f"ffmpeg exited with code {rc}")
 
     json_payload = {
-        "video_file": Path(OUT_MP4).name,
+        "video_file": Path(out_mp4).name,
         "width": WIDTH,
         "height": HEIGHT,
         "fps": FPS,
         "duration_s": DURATION_S,
         "sample_interval_s": SAMPLE_INTERVAL_S,
-        "seed": 0,
+        "seed": seed,
         "circle_colors": [c[0] for c in CIRCLES],
         "circle_radius_px": RADIUS_PX,
         "samples": samples,
     }
 
-    with open(OUT_JSON, "w", encoding="utf-8") as f_json:
+    with open(out_json, "w", encoding="utf-8") as f_json:
         json.dump(json_payload, f_json, indent=2)
 
     min_visits = min(len(cell_visitors[r][c]) for r in range(GRID_ROWS) for c in range(GRID_COLS))
@@ -360,9 +399,9 @@ def main():
         if len(cell_visitors[r][c]) < 2
     ]
 
-    print(f"Wrote video: {OUT_MP4}")
-    print(f"Wrote JSON: {OUT_JSON} ({len(samples)} time points at {SAMPLE_INTERVAL_S}s from 0.0s to {DURATION_S}.0s)")
-    print(f"Wrote frame CSV: {OUT_CSV}")
+    print(f"Wrote video: {out_mp4}")
+    print(f"Wrote JSON: {out_json} ({len(samples)} time points at {SAMPLE_INTERVAL_S}s from 0.0s to {DURATION_S:g}s)")
+    print(f"Wrote frame CSV: {out_csv}")
     print(f"Minimum distinct circles visiting any {GRID_COLS}x{GRID_ROWS} cell: {min_visits}")
     if under_visited:
         print("Cells with fewer than 2 distinct circles:", under_visited)
