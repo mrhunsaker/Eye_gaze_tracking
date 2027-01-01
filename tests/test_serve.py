@@ -176,3 +176,41 @@ def test_sanitize_component():
     assert serve.sanitize_component("...hidden...") == "hidden"
     assert serve.sanitize_component("a" * 500) == "a" * 120
     assert serve.sanitize_component("") == ""
+
+
+def test_llm_proxy_requires_known_provider(server):
+    httpd, _ = server
+    headers = {"Host": "127.0.0.1", "Content-Type": "application/json"}
+    status, body = request(httpd.server_address[1], "POST", "/llm",
+                           headers=headers, body=json.dumps({"provider": "bogus", "op": "probe"}).encode())
+    assert status == 400
+
+
+def test_llm_proxy_loopback_only(server):
+    httpd, _ = server
+    headers = {"Host": "evil.example.com", "Content-Type": "application/json"}
+    status, _ = request(httpd.server_address[1], "POST", "/llm",
+                        headers=headers, body=json.dumps({"provider": "openrouter"}).encode())
+    assert status == 403
+
+
+def test_llm_proxy_reports_missing_key_without_calling_out(server, monkeypatch):
+    httpd, _ = server
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    headers = {"Host": "127.0.0.1", "Content-Type": "application/json"}
+    status, body = request(httpd.server_address[1], "POST", "/llm",
+                           headers=headers,
+                           body=json.dumps({"provider": "openrouter", "op": "call",
+                                            "model": "m", "prompt": "p"}).encode())
+    assert status == 200
+    payload = json.loads(body)
+    assert payload["ok"] is False
+    assert "No openrouter API key" in payload["error"]
+
+
+def test_llm_proxy_rejects_bad_json(server):
+    httpd, _ = server
+    headers = {"Host": "127.0.0.1", "Content-Type": "application/json", "Content-Length": "7"}
+    status, body = request(httpd.server_address[1], "POST", "/llm",
+                           headers=headers, body=b"notjson")
+    assert status == 400

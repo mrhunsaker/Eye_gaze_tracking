@@ -46,7 +46,10 @@ import os
 import re
 import subprocess
 import sys
+import time
+import urllib.error
 import urllib.parse
+import urllib.request
 import webbrowser
 from pathlib import Path
 
@@ -64,6 +67,200 @@ DEFAULT_PORT = 8000
 DEFAULT_DATA_DIR = "~/Documents/eye-gaze-tracking"
 DEFAULT_STIM_DIR = "~/Documents/eye-gaze-tracking/stimulus-videos"
 MAX_SAVE_BYTES = 4 * 1024 * 1024 * 1024
+LLM_MAX_BYTES = 64 * 1024 * 1024
+LLM_TIMEOUT_S = 300
+
+# Provider -> (env key name, models-list URL, models-list headers builder).
+# The /llm endpoint injects the key from .env so it never has to reach the
+# browser; a manually entered key is still accepted through the same route.
+LLM_ENV_KEYS = {
+    "openrouter": "OPENROUTER_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "anthropic": "ANTHROPIC_API_KEY",
+    "gemini": "GEMINI_API_KEY",
+    "ollama": "OLLAMA_API_KEY",
+}
+
+
+def _llm_env():
+    env = dict(read_dotenv())
+    for key in ("OLLAMA_BASE_URL", "OLLAMA_TIMEOUT"):
+        value = read_env_value(key)
+        if value:
+            env[key] = value
+    return env
+
+
+def _llm_http_json(url, payload=None, headers=None, method=None, timeout_s=LLM_TIMEOUT_S):
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = urllib.request.Request(url, data=data, method=method or ("POST" if data else "GET"))
+    for name, value in (headers or {}).items():
+        req.add_header(name, value)
+    with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+        return resp.status, json.loads(resp.read().decode("utf-8"))
+
+
+def _llm_chat_messages(prompt, image_base64, mime):
+    return [{
+        "role": "user",
+        "content": [
+            {"type": "text", "text": prompt},
+            {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{image_base64}"}},
+        ],
+    }]
+
+
+def _llm_extract_openai_style(j):
+    m = (j.get("choices") or [{}])[0].get("message") or {}
+    text = str(m.get("content") or "").strip()
+    if text:
+        return text
+    return str(m.get("reasoning_content") or m.get("reasoning") or "").strip()[-4000:]
+
+
+def llm_provider_call(provider, payload, env):
+    """Call one vision model with the provider's native API; returns the text
+    reply. Mirrors the shapes used by app/js/llm.js so replies parse
+    identically."""
+    model = payload.get("model") or ""
+    prompt = payload.get("prompt") or ""
+    image_base64 = payload.get("image_base64") or ""
+    mime = payload.get("mime") or "image/jpeg"
+    key = payload.get("key") or env.get(LLM_ENV_KEYS[provider], "")
+
+    if provider in ("openrouter", "openai"):
+        host = "openrouter.ai" if provider == "openrouter" else "api.openai.com"
+        if not key:
+            raise RuntimeError(f"No {provider} API key configured (add {LLM_ENV_KEYS[provider]} to .env)")
+        status, j = _llm_http_json(
+            f"https://{host}/api/v1/chat/completions",
+            {"model": model, "max_tokens": 700, "messages": _llm_chat_messages(prompt, image_base64, mime)},
+            {"Content-Type": "application/json", "Authorization": "Bearer " + key},
+        )
+        return _llm_extract_openai_style(j)
+
+    if provider == "anthropic":
+        if not key:
+            raise RuntimeError("No Anthropic API key configured (add ANTHROPIC_API_KEY to .env)")
+        status, j = _llm_http_json(
+            "https://api.anthropic.com/v1/messages",
+            {
+                "model": model,
+                "max_tokens": 700,
+                "messages": [{
+                    "role": "user",
+                    "content": [
+                        {"type": "image", "source": {"type": "base64", "media_type": mime, "data": image_base64}},
+                        {"type": "text", "text": prompt},
+                    ],
+                }],
+            },
+            {
+                "Content-Type": "application/json",
+                "x-api-key": key,
+                "anthropic-version": "2023-06-01",
+            },
+        )
+        return "".join(c.get("text") or "" for c in j.get("content", []))
+
+    if provider == "gemini":
+        if not key:
+            raise RuntimeError("No Gemini API key configured (add GEMINI_API_KEY to .env)")
+        status, j = _llm_http_json(
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            + urllib.parse.quote(model, safe="") + ":generateContent?key=" + urllib.parse.quote(key, safe=""),
+            {
+                "contents": [{"parts": [
+                    {"text": prompt},
+                    {"inline_data": {"mime_type": mime, "data": image_base64}},
+                ]}],
+                "generationConfig": {"maxOutputTokens": 700},
+            },
+            {"Content-Type": "application/json"},
+        )
+        parts = ((j.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+        return "".join(p.get("text") or "" for p in parts)
+
+    if provider == "ollama":
+        base = (env.get("OLLAMA_BASE_URL") or "http://localhost:11434/v1").rstrip("/")
+        native_base = re.sub(r"/v1$", "", base)
+        headers = {"Content-Type": "application/json"}
+        if key:
+            headers["Authorization"] = "Bearer " + key
+        try:
+            timeout_s = float(env.get("OLLAMA_TIMEOUT") or 0) or 1800.0
+        except ValueError:
+            timeout_s = 1800.0
+        native_error = None
+        try:
+            status, j = _llm_http_json(
+                native_base + "/api/chat",
+                {"model": model, "stream": False, "think": False, "format": "json",
+                 "messages": [{"role": "user", "content": prompt, "images": [image_base64]}]},
+                headers, timeout_s=timeout_s,
+            )
+            msg = j.get("message") or {}
+            text = str(msg.get("content") or "").strip()
+            if text:
+                return text
+            thinking = str(msg.get("thinking") or "").strip()
+            if thinking:
+                return thinking[-4000:]
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            native_error = exc
+        status, j = _llm_http_json(
+            base + "/chat/completions",
+            {"model": model, "max_tokens": 2000,
+             "messages": _llm_chat_messages(prompt, image_base64, mime)},
+            headers, timeout_s=timeout_s,
+        )
+        text = _llm_extract_openai_style(j)
+        if not text:
+            raise RuntimeError("Ollama returned an empty reply on both endpoints"
+                               + (f" (native endpoint: {native_error})" if native_error else ""))
+        return text
+
+    raise RuntimeError(f"Unknown provider {provider!r}")
+
+
+def llm_provider_probe(provider, payload, env):
+    t0 = time.time()
+    key = payload.get("key") or env.get(LLM_ENV_KEYS[provider], "")
+    try:
+        if provider in ("openrouter", "openai"):
+            host = "openrouter.ai" if provider == "openrouter" else "api.openai.com"
+            status, j = _llm_http_json(f"https://{host}/api/v1/models", None,
+                                       {"Authorization": "Bearer " + key} if key else None, timeout_s=30)
+        elif provider == "anthropic":
+            status, j = _llm_http_json("https://api.anthropic.com/v1/models", None,
+                                       {"x-api-key": key, "anthropic-version": "2023-06-01"} if key else None,
+                                       timeout_s=30)
+        elif provider == "gemini":
+            url = "https://generativelanguage.googleapis.com/v1beta/models"
+            if key:
+                url += "?key=" + urllib.parse.quote(key, safe="")
+            status, j = _llm_http_json(url, None, None, timeout_s=30)
+        elif provider == "ollama":
+            base = (env.get("OLLAMA_BASE_URL") or "http://localhost:11434/v1").rstrip("/")
+            headers = {"Authorization": "Bearer " + key} if key else None
+            status, j = _llm_http_json(base + "/models", None, headers, timeout_s=30)
+        else:
+            raise RuntimeError(f"Unknown provider {provider!r}")
+    except urllib.error.HTTPError as exc:
+        return {"ok": False, "ms": int((time.time() - t0) * 1000),
+                "detail": f"HTTP {exc.code}: {str(exc.read()[:200], 'utf-8', 'replace')}"}
+    except (urllib.error.URLError, OSError) as exc:
+        return {"ok": False, "ms": int((time.time() - t0) * 1000),
+                "detail": f"Could not reach the provider ({exc})"}
+    ms = int((time.time() - t0) * 1000)
+    ids = None
+    if isinstance(j, dict):
+        if isinstance(j.get("data"), list):
+            ids = [m.get("id") for m in j["data"]]
+        elif isinstance(j.get("models"), list):
+            ids = [re.sub(r"^models/", "", str(m.get("name") or m.get("id") or "")) for m in j["models"]]
+    detail = f"{len(ids)} model(s) available" if ids else "reachable"
+    return {"ok": True, "ms": ms, "ids": ids, "detail": detail}
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".tif", ".tiff"}
 VIDEO_EXTS = {".webm", ".mp4", ".mkv", ".mov", ".avi", ".m4v"}
@@ -319,6 +516,42 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         super().do_GET()
 
+    def _handle_llm(self):
+        """Proxy one vision-model call or probe: the API key comes from .env
+        server-side (or from the request when the user pasted one), so the
+        key itself never has to be exposed to the page."""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0 or length > LLM_MAX_BYTES:
+            self._json(400, {"ok": False, "error": "empty or oversized body"})
+            return
+        try:
+            payload = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            self._json(400, {"ok": False, "error": "invalid JSON body"})
+            return
+        provider = payload.get("provider")
+        if provider not in LLM_ENV_KEYS:
+            self._json(400, {"ok": False, "error": f"unknown provider {provider!r}"})
+            return
+        env = _llm_env()
+        try:
+            if payload.get("op") == "probe":
+                result = llm_provider_probe(provider, payload, env)
+            else:
+                text = llm_provider_call(provider, payload, env)
+                if not text:
+                    raise RuntimeError("Model returned an empty reply")
+                result = {"ok": True, "text": text}
+        except (RuntimeError, urllib.error.HTTPError, urllib.error.URLError, OSError,
+                ValueError, KeyError) as exc:
+            detail = str(getattr(exc, "read", lambda: b"")()[:300], "utf-8", "replace") \
+                if isinstance(exc, urllib.error.HTTPError) else str(exc)
+            result = {"ok": False, "error": detail}
+        self._json(200, result)
+
     def _json(self, code, payload):
         body = json.dumps(payload).encode("utf-8")
         self.send_response(code)
@@ -329,14 +562,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
-        if parsed.path != "/save":
+        if parsed.path != "/save" and parsed.path != "/llm":
             self._json(404, {"ok": False, "error": "not found"})
-            return
-        if self.headers.get("X-EyeGaze-Save") != "1":
-            self._json(403, {"ok": False, "error": "missing save token"})
             return
         if not loopback_request(self.headers):
             self._json(403, {"ok": False, "error": "loopback only"})
+            return
+        if parsed.path == "/llm":
+            self._handle_llm()
+            return
+        if self.headers.get("X-EyeGaze-Save") != "1":
+            self._json(403, {"ok": False, "error": "missing save token"})
             return
         query = urllib.parse.parse_qs(parsed.query)
         session = sanitize_component((query.get("session") or [""])[0])

@@ -269,7 +269,7 @@ async function analyzeWithLlm() {
   if (!stimVideoUrl) return status($("llmStatus"), "Load a stimulus video first.", "warn");
   if (!gazeSamples.length) return status($("llmStatus"), "Load a gaze CSV first.", "warn");
   const key = keyInput.value.trim();
-  if (!key && !L.PROVIDERS[providerSel.value].keyOptional) return status($("llmStatus"), "Enter an API key for the selected provider.", "warn");
+  if (!key && !L.PROVIDERS[providerSel.value].keyOptional && !L.envHasKey(providerSel.value)) return status($("llmStatus"), "Enter an API key for the selected provider (or add one to the local .env).", "warn");
   if ($("rememberKey").checked) localStorage.setItem("gaze-llm-" + providerSel.value, key);
 
   $("analyzeBtn").disabled = true;

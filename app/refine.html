@@ -305,7 +305,7 @@ function fixWebmDuration(video) {
 async function runRefine() {
   if (!checkInputs()) return status($("runStatus"), "Load all three inputs first.", "warn");
   const key = keyInput.value.trim();
-  if (!key && !L.PROVIDERS[providerSel.value].keyOptional) return status($("runStatus"), "Enter an API key for the selected provider.", "warn");
+  if (!key && !L.PROVIDERS[providerSel.value].keyOptional && !L.envHasKey(providerSel.value)) return status($("runStatus"), "Enter an API key for the selected provider (or add one to the local .env).", "warn");
   if ($("rememberKey").checked) localStorage.setItem("gaze-llm-" + providerSel.value, key);
 
   $("runBtn").disabled = true;

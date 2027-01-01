@@ -340,7 +340,7 @@ function interpolateDropouts(raw, maxGapMs) {
 async function vlmAnalyzeSession(s, speedThresh) {
   const provider = Llm.PROVIDERS[$("vlmProvider").value];
   const key = $("vlmKey").value.trim();
-  if (!key && !provider.keyOptional) throw new Error("Enter an API key for the vision model");
+  if (!key && !provider.keyOptional && !Llm.envHasKey($("vlmProvider").value)) throw new Error("Enter an API key for the vision model (or add one to the local .env)");
   if ($("vlmRemember").checked) localStorage.setItem("gaze-llm-" + $("vlmProvider").value, key);
   const model = $("vlmModel").value.trim() || provider.defaultModel;
 
