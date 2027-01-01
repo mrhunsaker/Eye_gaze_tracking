@@ -43,4 +43,4 @@ jobs:
         run: |
           for f in app/js/*.js; do node --check "$f"; done
       - name: Node unit tests
-        run: node --test tests/js/
+        run: node --test tests/js/*.test.mjs
